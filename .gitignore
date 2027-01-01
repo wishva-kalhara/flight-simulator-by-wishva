@@ -8,3 +8,5 @@ npm-debug.log*
 .DS_Store
 # The game packed into the firmware (npm run pack:controller makes it from out/)
 src/firmware/flight_controller/src/web_assets.h
+src/firmware/flight_controller/data/
+src/firmware/build/

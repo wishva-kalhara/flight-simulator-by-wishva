@@ -2,14 +2,16 @@
 //
 //   npm run pack:controller
 //
-// Every file is gzipped and written as a byte array into
-// src/firmware/flight_controller/src/web_assets.h. The sketch includes that file and serves the game
-// from the ESP32's flash over its own Wi-Fi hotspot (PRD §7.9). Then upload the sketch again from the
-// Arduino IDE, with Tools > Partition Scheme set to "Huge APP (3MB No OTA/1MB SPIFFS)".
+// Every file is gzipped and written two ways, one for each kind of board (PRD §7.9):
 //
-// The header is made from out/ each time, so it is not kept in git.
+// - ESP32: as byte arrays in src/firmware/flight_controller/src/web_assets.h, which the sketch
+//   includes. Upload the sketch again with Partition Scheme "Huge APP (3MB No OTA/1MB SPIFFS)".
+// - ESP8266 (NodeMCU): as files in src/firmware/flight_controller/data/ (short names plus
+//   manifest.txt), for the board's file storage (LittleFS). Upload them as src/firmware/README.md shows.
+//
+// Both are made from out/ each time, so they are not kept in git.
 
-import { readdirSync, readFileSync, statSync, writeFileSync, mkdirSync } from 'node:fs';
+import { readdirSync, readFileSync, rmSync, statSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, extname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync, constants } from 'node:zlib';
@@ -18,9 +20,12 @@ const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '../../..');
 const outDir = join(root, 'out');
 const target = join(here, '../flight_controller/src/web_assets.h');
+const dataDir = join(here, '../flight_controller/data');
 
 /** Room for the game in "Huge APP (3MB)": 3 MB minus about 1.1 MB of firmware. */
 const BUDGET_BYTES = 1_900_000;
+/** Room in an ESP8266's 2 MB file storage ("4MB (FS:2MB OTA:~1019KB)"), less its own overhead. */
+const FS_BUDGET_BYTES = 1_900_000;
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -102,14 +107,23 @@ lines.push('');
 mkdirSync(dirname(target), { recursive: true });
 writeFileSync(target, lines.join('\n'));
 
+// ESP8266: LittleFS names are short (31 characters), and Next.js names are long, so each file gets
+// a short name (w0, w1, ...) and manifest.txt maps the web path to it.
+rmSync(dataDir, { recursive: true, force: true });
+mkdirSync(dataDir, { recursive: true });
+assets.forEach((a, i) => writeFileSync(join(dataDir, `w${i}`), a.data));
+const manifest = assets.map((a, i) => [a.path, a.type, a.gzip ? 1 : 0, a.immutable ? 1 : 0, `w${i}`].join('\t'));
+writeFileSync(join(dataDir, 'manifest.txt'), manifest.join('\n') + '\n');
+
 const total = assets.reduce((n, a) => n + a.data.length, 0);
 const rawTotal = assets.reduce((n, a) => n + a.rawLength, 0);
 const kb = (n) => `${Math.round(n / 1024)} KB`;
 console.log(`Packed ${assets.length} files: ${kb(rawTotal)} -> ${kb(total)} in the firmware.`);
-console.log(`Wrote ${relative(root, target)}`);
-if (total > BUDGET_BYTES) {
-  console.warn(`Warning: that is more than the ${kb(BUDGET_BYTES)} that fit next to the firmware. The upload will fail with "Sketch too big".`);
+console.log(`Wrote ${relative(root, target)} (ESP32)`);
+console.log(`Wrote ${relative(root, dataDir)}${sep} (ESP8266 / NodeMCU file storage)`);
+if (total > Math.min(BUDGET_BYTES, FS_BUDGET_BYTES)) {
+  console.warn(`Warning: that is more than the ${kb(Math.min(BUDGET_BYTES, FS_BUDGET_BYTES))} that fit on the board. The upload will fail.`);
   process.exitCode = 1;
 } else {
-  console.log('Next: in the Arduino IDE choose Tools > Partition Scheme > "Huge APP (3MB No OTA/1MB SPIFFS)", then Upload.');
+  console.log('Next: upload the sketch, and on an ESP8266 the game files too (src/firmware/README.md).');
 }

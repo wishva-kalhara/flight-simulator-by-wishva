@@ -222,7 +222,7 @@ export function ConnectScreen() {
                   <ol className="small dim setup-list">
                     <li>Switch the controller on.</li>
                     <li>
-                      On this device, join the Wi-Fi network <strong>{HOTSPOT_NAME}</strong> followed by 4 letters or digits. It has no
+                      On this device, join the Wi-Fi network <strong>{HOTSPOT_NAME}</strong>. It has no
                       password.
                     </li>
                     <li>

@@ -1,10 +1,11 @@
-// Flight Simulator by Wishva: ESP32 + MPU6050 tilt controller, firmware 0.4.0
+// Flight Simulator by Wishva: ESP32 or ESP8266 (NodeMCU) + MPU6050 tilt controller, firmware 0.5.0
 //
-// Switch on, connect, play. The controller opens its own Wi-Fi hotspot "Flight Controller XXXX"
+// Switch on, connect, play. The controller opens its own Wi-Fi hotspot "Wishva's Flight Simulator"
 // (the last 4 characters come from the board, so two controllers never share a name). A phone,
 // tablet or laptop that joins it is sent straight to the game, which this board serves itself:
 //
-//   http://192.168.4.1/        the game (packed into this firmware by `npm run pack:controller`)
+//   http://192.168.4.1/        the game (made by `npm run pack:controller`: inside the firmware on
+//                              an ESP32, in the board's file storage (LittleFS) on an ESP8266)
 //   ws://192.168.4.1:81/       the tilt stream, one line per message
 //
 // Every web address goes to the controller while a device is on its Wi-Fi (a small DNS server answers
@@ -19,26 +20,37 @@
 // There are no buttons: the player starts, pauses and recalibrates with the game's on-screen buttons.
 //
 // The game may send (over USB or Wi-Fi):
-//   PING        -> the board answers "$PONG,0.4.0"
+//   PING        -> the board answers "$PONG,0.5.0"
 //   CAL         -> the board measures the gyro bias again (keep it still for 2 s)
 //
 // Lines starting with "#" are notes for you in the Serial Monitor; the game ignores them.
 //
-// Board: "ESP32 Dev Module" (esp32 by Espressif). Tools > Partition Scheme:
-// "Huge APP (3MB No OTA/1MB SPIFFS)", or the game does not fit.
 // Libraries: Adafruit MPU6050, Adafruit Unified Sensor, WebSockets (by Markus Sattler).
-// WiFi, WebServer and DNSServer come with the ESP32 board package.
-// Parts: just the ESP32 dev board and a GY-521 (MPU6050) board, 4 wires (PRD section 7.3):
-// GY-521 VCC -> 3V3, GND -> GND, SCL -> GPIO22, SDA -> GPIO21. Leave AD0 unconnected (it reads as 0x68).
-// The status light is the board's own blue LED on GPIO2.
+// Parts: one dev board and a GY-521 (MPU6050) board, 4 wires. Leave AD0 unconnected (it reads as 0x68).
+// The status light is the board's own blue LED on GPIO2. Setup steps: src/firmware/README.md.
+//
+// ESP8266, LoLin / NodeMCU V3 (esp8266 by ESP8266 Community), board "NodeMCU 1.0 (ESP-12E Module)",
+//   Flash Size "4MB (FS:2MB OTA:~1019KB)". The game goes into the file storage as a second upload.
+//   GY-521 VCC -> 3V, GND -> G, SDA -> D2 (GPIO4), SCL -> D1 (GPIO5).
+// ESP32 DevKit (esp32 by Espressif), board "ESP32 Dev Module",
+//   Partition Scheme "Huge APP (3MB No OTA/1MB SPIFFS)", or the game does not fit.
+//   GY-521 VCC -> 3V3, GND -> GND, SDA -> GPIO21, SCL -> GPIO22.
 
 #include <Adafruit_MPU6050.h>
 #include <Adafruit_Sensor.h>
 #include <DNSServer.h>
-#include <WebServer.h>
 #include <WebSocketsServer.h>
-#include <WiFi.h>
 #include <Wire.h>
+#if defined(ESP8266)
+#include <ESP8266WebServer.h>
+#include <ESP8266WiFi.h>
+#include <LittleFS.h>
+typedef ESP8266WebServer GameWebServer;
+#else
+#include <WebServer.h>
+#include <WiFi.h>
+typedef WebServer GameWebServer;
+#endif
 #include <math.h>
 
 // ---------- settings you may need to change ----------
@@ -52,16 +64,26 @@ const float PITCH_SIGN = 1.0f;
 // The hotspot is open (no password) so anyone can join and play. To lock it, put a password of
 // 8 characters or more here, and tell your players. Leave it "" for an open hotspot.
 const char *HOTSPOT_PASSWORD = "";
-const char *HOTSPOT_NAME = "Flight Controller";  // the board adds 4 characters of its own
+const char *HOTSPOT_NAME = "Wishva's Flight Simulator";  // at most 32 characters
 const int HOTSPOT_CHANNEL = 6;
 const int HOTSPOT_MAX_DEVICES = 4;
 
-const char *FIRMWARE_VERSION = "0.4.0";
+const char *FIRMWARE_VERSION = "0.5.0";
 const long BAUD_RATE = 115200;
 
+#if defined(ESP8266)
+const int PIN_SDA = 4;          // D2 on a NodeMCU
+const int PIN_SCL = 5;          // D1
+const int PIN_LED = 2;          // D4: the blue LED on the board's ESP-12 module
+const uint8_t LED_ON = LOW;     // this LED lights when the pin is LOW
+const char *WIRING_HINT = "VCC->3V, GND->G, SDA->D2, SCL->D1";
+#else
 const int PIN_SDA = 21;
 const int PIN_SCL = 22;
-const int PIN_LED = 2;  // the blue LED built into most ESP32 dev boards
+const int PIN_LED = 2;          // the blue LED built into most ESP32 dev boards
+const uint8_t LED_ON = HIGH;
+const char *WIRING_HINT = "VCC->3V3, GND->GND, SDA->GPIO21, SCL->GPIO22";
+#endif
 
 const uint16_t WEB_PORT = 80;   // the game's pages
 const uint16_t WS_PORT = 81;    // the tilt stream
@@ -74,31 +96,49 @@ const unsigned long CALIBRATION_MS = 2000;    // gyro bias averaging time
 const unsigned long SENSOR_RETRY_MS = 1000;
 
 // ---------- the game's files ----------
+// `npm run pack:controller` makes both forms from the built game. Neither is kept in git.
 
-// One file of the game, gzipped, kept in the board's flash.
-struct WebAsset {
-  const char *path;       // e.g. "/index.html"
-  const char *type;       // e.g. "text/html; charset=utf-8"
-  const uint8_t *data;
-  size_t length;
+#if defined(ESP8266)
+// ESP8266: the firmware can be at most about 1 MB, too small to hold the game as well. So the game's
+// files sit in the board's file storage (LittleFS), uploaded separately from the sketch's data/ folder:
+// manifest.txt lists one file per line as  path <tab> type <tab> gzip 0/1 <tab> immutable 0/1 <tab> name
+struct GameFile {
+  String path;            // e.g. "/index.html"
+  String type;            // e.g. "text/html; charset=utf-8"
+  String name;            // its short name in the file storage, e.g. "w3"
   bool gzip;              // false for fonts and pictures, which are compressed already
   bool immutable;         // the name holds a content hash, so the browser may keep it for good
 };
+const int MAX_GAME_FILES = 96;
+GameFile gameFiles[MAX_GAME_FILES];
+int gameFileCount = 0;
+bool hasGame = false;
+#else
+// ESP32: one file of the game, gzipped, kept inside the firmware.
+struct WebAsset {
+  const char *path;
+  const char *type;
+  const uint8_t *data;
+  size_t length;
+  bool gzip;
+  bool immutable;
+};
 
-// src/web_assets.h is made by `npm run pack:controller` from the built game. It is not in git.
+// src/web_assets.h is made by `npm run pack:controller` from the built game.
 #if __has_include("src/web_assets.h")
 #include "src/web_assets.h"
-const bool HAS_GAME = true;
+bool hasGame = true;
 #else
 const WebAsset WEB_ASSETS[] = {{"", "", nullptr, 0, false, false}};
 const size_t WEB_ASSET_COUNT = 0;
-const bool HAS_GAME = false;
+bool hasGame = false;
+#endif
 #endif
 
 // ---------- state ----------
 
 Adafruit_MPU6050 mpu;
-WebServer server(WEB_PORT);
+GameWebServer server(WEB_PORT);
 WebSocketsServer webSocket(WS_PORT);
 DNSServer dnsServer;
 const IPAddress AP_IP(192, 168, 4, 1);
@@ -160,14 +200,15 @@ b{color:#fff}
 // Shown in place of the game when this firmware was uploaded without it.
 const char NO_GAME_PAGE[] PROGMEM = R"HTML(<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Flight Controller</title>
+<title>Wishva's Flight Simulator</title>
 <style>body{margin:0;padding:32px 24px;background:#0a1422;color:#fff;font-family:system-ui,sans-serif;line-height:1.5}
 code{background:#1c2a3d;padding:2px 6px;border-radius:4px}</style></head><body>
 <h1>The game is not in this firmware yet</h1>
 <p>The controller works, but it was uploaded without the game's files. On the computer with the project:</p>
 <ol><li>Run <code>npm run pack:controller</code>.</li>
-<li>In the Arduino IDE, choose Tools &gt; Partition Scheme &gt; <b>Huge APP (3MB No OTA/1MB SPIFFS)</b>.</li>
-<li>Upload the sketch again.</li></ol>
+<li>ESP8266 (NodeMCU): upload the game files to the board's file storage (LittleFS), as
+<code>src/firmware/README.md</code> shows.</li>
+<li>ESP32: upload the sketch again, with Partition Scheme <b>Huge APP (3MB No OTA/1MB SPIFFS)</b>.</li></ol>
 </body></html>)HTML";
 
 // ---------- helpers ----------
@@ -180,16 +221,20 @@ float wrap180(float a) {
   return a;
 }
 
+void setLed(bool on) {
+  digitalWrite(PIN_LED, on ? LED_ON : (LED_ON == HIGH ? LOW : HIGH));
+}
+
 void updateLed(unsigned long now) {
   switch (mode) {
     case STREAMING:
-      digitalWrite(PIN_LED, HIGH);  // solid: ready to play
+      setLed(true);  // solid: ready to play
       break;
     case CALIBRATING:
-      digitalWrite(PIN_LED, (now / 100) % 2);  // fast blink
+      setLed((now / 100) % 2);  // fast blink
       break;
     case SENSOR_MISSING:
-      digitalWrite(PIN_LED, (now / 500) % 2);  // slow blink: check the wiring
+      setLed((now / 500) % 2);  // slow blink: check the wiring
       break;
   }
 }
@@ -261,23 +306,73 @@ bool isOurHost(const String &host) {
   return host.length() == 0 || host == AP_IP_TEXT || host.startsWith(String(AP_IP_TEXT) + ":");
 }
 
-const WebAsset *lookupAsset(const String &path) {
-  for (size_t i = 0; i < WEB_ASSET_COUNT; i++) {
-    if (path == WEB_ASSETS[i].path) return &WEB_ASSETS[i];
+#if defined(ESP8266)
+int gameFileIndex(const String &path) {
+  for (int i = 0; i < gameFileCount; i++) {
+    if (gameFiles[i].path == path) return i;
   }
-  return nullptr;
+  return -1;
 }
 
-// "/" -> "/index.html", "/settings" -> "/settings.html" or "/settings/index.html".
-const WebAsset *findAsset(String path) {
-  if (path.endsWith("/")) path += "index.html";
-  const WebAsset *a = lookupAsset(path);
-  if (!a) a = lookupAsset(path + ".html");
-  if (!a) a = lookupAsset(path + "/index.html");
-  return a;
+// Reads manifest.txt from the file storage. False when the game's files were not uploaded.
+bool loadGameFiles() {
+  if (!LittleFS.begin()) {
+    Serial.println("# The board's file storage (LittleFS) did not start.");
+    return false;
+  }
+  File list = LittleFS.open("/manifest.txt", "r");
+  if (!list) return false;
+  while (list.available() && gameFileCount < MAX_GAME_FILES) {
+    String line = list.readStringUntil('\n');
+    int a = line.indexOf('\t');
+    int b = line.indexOf('\t', a + 1);
+    int c = line.indexOf('\t', b + 1);
+    int d = line.indexOf('\t', c + 1);
+    if (a < 0 || b < 0 || c < 0 || d < 0) continue;
+    GameFile &f = gameFiles[gameFileCount++];
+    f.path = line.substring(0, a);
+    f.type = line.substring(a + 1, b);
+    f.gzip = line.substring(b + 1, c) == "1";
+    f.immutable = line.substring(c + 1, d) == "1";
+    f.name = line.substring(d + 1);
+    f.name.trim();
+  }
+  list.close();
+  Serial.printf("# The game's files: %d found in the file storage.\n", gameFileCount);
+  return gameFileCount > 0;
 }
 
-void sendAsset(const WebAsset &a, int code) {
+void sendGameFile(int i, int code) {
+  const GameFile &g = gameFiles[i];
+  File f = LittleFS.open(String("/") + g.name, "r");
+  if (!f) {
+    server.send(500, "text/plain", "A file of the game is missing. Upload the game files again.");
+    return;
+  }
+  server.sendHeader("Cache-Control", g.immutable ? "public, max-age=31536000, immutable" : "no-cache");
+  if (g.gzip) server.sendHeader("Content-Encoding", "gzip");
+  server.setContentLength(f.size());
+  server.send(code, g.type, "");
+  // A big file holds up the loop for a moment; that only happens while the page loads, not in flight.
+  WiFiClient client = server.client();
+  static uint8_t buffer[1024];
+  size_t n;
+  while ((n = f.read(buffer, sizeof(buffer))) > 0) {
+    client.write(buffer, n);
+    yield();
+  }
+  f.close();
+}
+#else
+int gameFileIndex(const String &path) {
+  for (size_t i = 0; i < WEB_ASSET_COUNT; i++) {
+    if (path == WEB_ASSETS[i].path) return (int)i;
+  }
+  return -1;
+}
+
+void sendGameFile(int i, int code) {
+  const WebAsset &a = WEB_ASSETS[i];
   server.sendHeader("Cache-Control", a.immutable ? "public, max-age=31536000, immutable" : "no-cache");
   if (a.gzip) server.sendHeader("Content-Encoding", "gzip");
   server.setContentLength(a.length);
@@ -285,6 +380,16 @@ void sendAsset(const WebAsset &a, int code) {
   // The data is in flash, which the ESP32 can read like memory. A big file holds up the loop for a
   // moment; that only happens while the page loads, not while you fly.
   server.client().write(a.data, a.length);
+}
+#endif
+
+// "/" -> "/index.html", "/settings" -> "/settings.html" or "/settings/index.html". -1 if none.
+int findGameFile(String path) {
+  if (path.endsWith("/")) path += "index.html";
+  int i = gameFileIndex(path);
+  if (i < 0) i = gameFileIndex(path + ".html");
+  if (i < 0) i = gameFileIndex(path + "/index.html");
+  return i;
 }
 
 void sendPage(int code, const char *page) {
@@ -341,13 +446,13 @@ void handleRequest() {
   }
   if (path == "/" || path == "/index.html") accept(ip);
 
-  const WebAsset *asset = findAsset(path);
-  if (asset) {
-    sendAsset(*asset, 200);
-  } else if (!HAS_GAME) {
+  int file = findGameFile(path);
+  if (file >= 0) {
+    sendGameFile(file, 200);
+  } else if (!hasGame) {
     sendPage(200, NO_GAME_PAGE);
-  } else if ((asset = lookupAsset("/404.html")) != nullptr) {
-    sendAsset(*asset, 404);
+  } else if ((file = gameFileIndex("/404.html")) >= 0) {
+    sendGameFile(file, 404);
   } else {
     server.send(404, "text/plain", "Not found");
   }
@@ -357,11 +462,14 @@ void handleRequest() {
 
 void startHotspot() {
   WiFi.mode(WIFI_AP);
-  WiFi.setSleep(false);  // lower delay for the tilt stream, at the cost of some battery
+  // Lower delay for the tilt stream, at the cost of some battery.
+#if defined(ESP8266)
+  WiFi.setSleepMode(WIFI_NONE_SLEEP);
+#else
+  WiFi.setSleep(false);
+#endif
 
-  uint8_t mac[6];
-  WiFi.softAPmacAddress(mac);
-  snprintf(hotspotSsid, sizeof(hotspotSsid), "%s %02X%02X", HOTSPOT_NAME, mac[4], mac[5]);
+  snprintf(hotspotSsid, sizeof(hotspotSsid), "%s", HOTSPOT_NAME);
 
   bool locked = strlen(HOTSPOT_PASSWORD) >= 8;
   WiFi.softAPConfig(AP_IP, AP_IP, IPAddress(255, 255, 255, 0));
@@ -381,7 +489,13 @@ void startHotspot() {
 
   Serial.printf("# Wi-Fi hotspot \"%s\" is on (%s). Join it, and the game opens at http://%s\n", hotspotSsid,
                 locked ? "with a password" : "no password", AP_IP_TEXT);
-  if (!HAS_GAME) Serial.println("# The game is not packed into this firmware. Run: npm run pack:controller");
+  if (!hasGame) {
+#if defined(ESP8266)
+    Serial.println("# The game's files are not on the board. Upload them (src/firmware/README.md).");
+#else
+    Serial.println("# The game is not packed into this firmware. Run: npm run pack:controller");
+#endif
+  }
 }
 
 // Runs every loop: answers names, pages and the tilt stream.
@@ -485,8 +599,11 @@ void setup() {
     startCalibration();
   } else {
     mode = SENSOR_MISSING;
-    Serial.println("# MPU6050 not found. Check VCC->3V3, GND->GND, SDA->GPIO21, SCL->GPIO22.");
+    Serial.printf("# MPU6050 not found. Check %s.\n", WIRING_HINT);
   }
+#if defined(ESP8266)
+  hasGame = loadGameFiles();
+#endif
   startHotspot();
   lastSampleUs = micros();
 }

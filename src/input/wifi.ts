@@ -11,7 +11,7 @@ export const WIFI_PORT = 81;
 /** The controller's address on its own hotspot. It never changes. */
 export const CONTROLLER_HOST = '192.168.4.1';
 /** The start of the hotspot's name; the firmware adds 4 letters or digits of the board's own ID. */
-export const HOTSPOT_NAME = 'Flight Controller';
+export const HOTSPOT_NAME = "Wishva's Flight Simulator";
 /** How long to wait for the controller to answer before giving up on one try. */
 export const OPEN_TIMEOUT_MS = 2500;
 /** How often to try again while the controller is chosen but not connected. */
@@ -97,7 +97,7 @@ export class WifiPort implements WebSerialPort {
         this.socket = null;
         reject(
           wifiError(
-            `No controller found at ${this.host}. Switch it on, and join its Wi-Fi "${HOTSPOT_NAME} …" on this device.`,
+            `No controller found at ${this.host}. Switch it on, and join its Wi-Fi "${HOTSPOT_NAME}" on this device.`,
           ),
         );
       };

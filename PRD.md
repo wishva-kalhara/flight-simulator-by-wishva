@@ -288,7 +288,7 @@ The ESP32 has 2.4 GHz Wi-Fi built in, so no extra parts are needed. The controll
 
 **What the player does**
 1. Switch the controller on.
-2. On a phone, tablet or laptop, join the Wi-Fi **`Flight Controller XXXX`** (the last 4 characters come from the board's MAC address, so two controllers in one room have different names). Open by default.
+2. On a phone, tablet or laptop, join the Wi-Fi **`Wishva's Flight Simulator`** (the last 4 characters come from the board's MAC address, so two controllers in one room have different names). Open by default.
 3. The device's "sign in to this network" window opens a welcome page with a **Play** button. Tap it; the game opens and connects to the controller by itself.
 
 **How the board does it**
@@ -325,7 +325,7 @@ The ESP32 has 2.4 GHz Wi-Fi built in, so no extra parts are needed. The controll
 | M2.1 | Breadboard + sensor test | Circuit wired per §7.3; Arduino Serial Monitor shows changing raw sensor values |
 | M2.2 | Firmware | Filtered roll and pitch and the on-board LED states work; outputs protocol v2 at ~60 Hz |
 | M2.3 | Web Serial integration | `SerialInput` connects, parses and maps tilt; Connect & Calibrate screen working; disconnect auto-pauses |
-| M2.3b | Wi-Fi link | After `npm run pack:controller` and one upload: switch on, join `Flight Controller XXXX` from a phone, tablet and laptop, the welcome page opens by itself, Play loads the game from the board, it connects and flies, auto-pauses when the link drops and reconnects by itself |
+| M2.3b | Wi-Fi link | After `npm run pack:controller` and one upload: switch on, join `Wishva's Flight Simulator` from a phone, tablet and laptop, the welcome page opens by itself, Play loads the game from the board, it connects and flies, auto-pauses when the link drops and reconnects by itself |
 | M2.4 | Handheld build | Breadboard or parts mounted in a simple handle (cardboard or 3D-printed); comfortable to hold for a full run |
 
 ## 9. Acceptance criteria
@@ -366,6 +366,11 @@ The `.dc.html` copies are kept as a reference. They need the canvas runtime, so 
 | Headers on the GY-521 need soldering | Buy pre-soldered or get help (§7.2 note C) |
 | Loose breadboard wires causing random dropouts | LED status + "sensor not found" state; PING handshake; press wires in firmly; move to the handheld build in M2.4 |
 | Motion sickness from the camera | Smoothed camera, limited bank and pitch, optional reduced-motion setting later |
+
+
+### NodeMCU V3 (ESP8266) instead of the ESP32
+
+Firmware 0.5.0 also builds for a LoLin / NodeMCU V3 (board "NodeMCU 1.0 (ESP-12E Module)", flash layout "4MB (FS:2MB OTA:~1019KB)"). Wiring: GY-521 VCC→3V, GND→G, SDA→D2 (GPIO4), SCL→D1 (GPIO5); status LED is the module's blue LED on GPIO2 (lit when LOW). The ESP8266's sketch limit (~1 MB) is too small for the game, so `npm run pack:controller` also writes `src/firmware/flight_controller/data/` (files `w0…`, plus `manifest.txt`), which is uploaded as a LittleFS image at 0x200000 and served from there. Everything else (hotspot, captive portal, protocol v2, WebSocket on port 81) is unchanged. Steps: `src/firmware/README.md`.
 
 ## 12. Future (v2+ ideas, out of scope now)
 - **Wireless controller over Bluetooth LE** (Web Bluetooth): add a LiPo battery + TP4056 charger module + power switch; the same `ControlState` interface means the game doesn't change.
