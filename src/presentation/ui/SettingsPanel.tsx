@@ -1,5 +1,7 @@
 'use client';
 
+import { runtime } from '@/presentation/scene/runtime';
+import { isLiveInfo, useController } from '@/presentation/store/controller';
 import { useGame } from '@/presentation/store/game';
 import { useSettings, type Quality } from '@/presentation/store/settings';
 
@@ -11,7 +13,11 @@ const QUALITIES: { id: Quality; label: string }[] = [
 
 export function SettingsPanel() {
   const close = useGame((s) => s.closeSettings);
+  const openConnect = useGame((s) => s.openConnect);
   const s = useSettings();
+  const info = useController((c) => c.info);
+  const supported = runtime.controller?.supported ?? false;
+  const tilt = s.inputSource === 'serial';
 
   return (
     <div className="backdrop settings-backdrop">
@@ -31,17 +37,37 @@ export function SettingsPanel() {
                 Input source
               </span>
               <div role="group" aria-labelledby="src-label" className="segmented">
-                <button type="button" aria-pressed="true" className="on">
+                <button
+                  type="button"
+                  aria-pressed={!tilt}
+                  className={tilt ? undefined : 'on'}
+                  onClick={() => s.set({ inputSource: 'keyboard' })}
+                >
                   Keyboard
                 </button>
-                <button type="button" disabled title="Arrives in Phase 2">
-                  USB controller <span className="seg-note">Phase 2</span>
+                <button
+                  type="button"
+                  aria-pressed={tilt}
+                  className={tilt ? 'on' : undefined}
+                  disabled={!supported}
+                  title={supported ? 'ESP32 tilt controller over USB' : 'Needs Chrome or Edge (Web Serial)'}
+                  onClick={() => s.set({ inputSource: 'serial' })}
+                >
+                  USB controller {!supported && <span className="seg-note">Chrome / Edge</span>}
                 </button>
                 <button type="button" disabled title="Planned after Phase 2">
                   Bluetooth <span className="seg-note">Later</span>
                 </button>
               </div>
             </div>
+            {tilt && (
+              <div className="row-10">
+                <button type="button" className="btn btn-secondary" onClick={openConnect}>
+                  {isLiveInfo(info) ? 'Calibrate controller' : 'Connect controller'}
+                </button>
+                <span className="small dim">{isLiveInfo(info) ? `Connected · ${info.port ?? 'Serial port'}` : 'Not connected'}</span>
+              </div>
+            )}
             <div className="stack-8">
               <label htmlFor="sens" className="field-label between">
                 Sensitivity <span className="amber">{s.sensitivity.toFixed(1)}×</span>
@@ -56,23 +82,53 @@ export function SettingsPanel() {
                 onChange={(e) => s.set({ sensitivity: Number(e.target.value) })}
               />
             </div>
-            <div className="stack-8 disabled-field">
+            <div className={tilt ? 'stack-8' : 'stack-8 disabled-field'}>
               <label htmlFor="dz" className="field-label between">
                 Dead zone <span className="amber">{s.deadZone}°</span>
               </label>
-              <input id="dz" type="range" min={0} max={10} step={1} value={s.deadZone} disabled readOnly />
+              <input
+                id="dz"
+                type="range"
+                min={0}
+                max={10}
+                step={1}
+                value={s.deadZone}
+                disabled={!tilt}
+                onChange={(e) => s.set({ deadZone: Number(e.target.value) })}
+              />
             </div>
-            <div className="stack-8 disabled-field">
+            <div className={tilt ? 'stack-8' : 'stack-8 disabled-field'}>
               <label htmlFor="tilt" className="field-label between">
                 Max tilt (full input) <span className="amber">{s.maxTilt}°</span>
               </label>
-              <input id="tilt" type="range" min={15} max={60} step={1} value={s.maxTilt} disabled readOnly />
-              <span className="small dim">Dead zone and max tilt are for the tilt controller in Phase 2.</span>
+              <input
+                id="tilt"
+                type="range"
+                min={15}
+                max={60}
+                step={1}
+                value={s.maxTilt}
+                disabled={!tilt}
+                onChange={(e) => s.set({ maxTilt: Number(e.target.value) })}
+              />
+              <span className="small dim">
+                {tilt
+                  ? 'Tilts smaller than the dead zone are ignored. Tilting to max tilt gives full bank or pitch.'
+                  : 'Dead zone and max tilt are for the tilt controller.'}
+              </span>
             </div>
             <label htmlFor="inv" className="check-row">
               <span className="stack-2">
                 <span className="field-label">Invert pitch</span>
-                <span className="small dim">{s.invertPitch ? 'W / ↑ pulls the nose up' : 'S / ↓ pulls the nose up, like a flight stick'}</span>
+                <span className="small dim">
+                  {tilt
+                    ? s.invertPitch
+                      ? 'Tilting the front down pulls the nose up'
+                      : 'Tilting the front up pulls the nose up'
+                    : s.invertPitch
+                      ? 'W / ↑ pulls the nose up'
+                      : 'S / ↓ pulls the nose up, like a flight stick'}
+                </span>
               </span>
               <input id="inv" type="checkbox" checked={s.invertPitch} onChange={(e) => s.set({ invertPitch: e.target.checked })} />
             </label>
@@ -117,6 +173,25 @@ export function SettingsPanel() {
                 />
               </div>
             </section>
+            {tilt && (
+              <section className="card">
+                <h2 className="label">CONTROLLER</h2>
+                <div className="keys">
+                  <span>
+                    <b>Tilt</b> bank &amp; pitch
+                  </span>
+                  <span>
+                    <b>Boost</b> hold to boost
+                  </span>
+                  <span>
+                    <b>Start</b> tap to play
+                  </span>
+                  <span>
+                    <b>Start</b> hold 1 s: this pose is level
+                  </span>
+                </div>
+              </section>
+            )}
             <section className="card">
               <h2 className="label">KEYBOARD</h2>
               <div className="keys">

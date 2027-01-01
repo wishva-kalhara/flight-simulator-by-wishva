@@ -3,13 +3,17 @@
 import { useEffect } from 'react';
 import { autopilot } from '@/game/autopilot';
 import { nextRing } from '@/game/session';
+import { combineInputs } from '@/input/combined';
 import { KeyboardInput } from '@/input/keyboard';
+import { createController, recalibrate } from '@/presentation/controller';
 import Scene from '@/presentation/scene/Scene';
 import { runtime } from '@/presentation/scene/runtime';
+import { useController } from '@/presentation/store/controller';
 import { useGame } from '@/presentation/store/game';
 import { useSettings } from '@/presentation/store/settings';
+import { ConnectScreen } from './ConnectScreen';
 import { Hud } from './Hud';
-import { Pause, RECALIBRATE_TOAST } from './Pause';
+import { Pause } from './Pause';
 import { Results } from './Results';
 import { SettingsPanel } from './SettingsPanel';
 import { sfx } from './sfx';
@@ -20,23 +24,30 @@ import { Toast } from './Toast';
 export default function Game() {
   const phase = useGame((s) => s.phase);
   const settingsOpen = useGame((s) => s.settingsOpen);
+  const connectOpen = useGame((s) => s.connectOpen);
 
-  // Keyboard flight input (the Phase 2 serial controller will plug in here too).
+  // Flight input: the keyboard, plus the ESP32 tilt controller when it is the chosen source.
   useEffect(() => {
     const keyboard = new KeyboardInput({
       invertPitch: () => useSettings.getState().invertPitch,
       sensitivity: () => useSettings.getState().sensitivity,
     });
     void keyboard.connect();
-    runtime.input = keyboard;
+    const controller = createController();
+    runtime.controller = controller;
+    runtime.input = combineInputs(keyboard, controller, () => useSettings.getState().inputSource === 'serial');
+    // A player who flew with the controller last time gets it back without the port picker.
+    if (useSettings.getState().inputSource === 'serial') void controller.reconnect();
     if (process.env.NODE_ENV !== 'production') {
       // Dev-only handle for debugging from the browser console; not in the built game.
-      (window as unknown as { __omni: unknown }).__omni = { runtime, useGame, keyboard, autopilot, nextRing };
+      (window as unknown as { __omni: unknown }).__omni = { runtime, useGame, useSettings, useController, keyboard, controller, autopilot, nextRing };
     }
     useGame.getState().loadScores();
     return () => {
       keyboard.disconnect();
+      controller.dispose();
       runtime.input = null;
+      runtime.controller = null;
     };
   }, []);
 
@@ -47,15 +58,17 @@ export default function Game() {
       if (e.repeat) return;
       const g = useGame.getState();
       if (e.code === 'Escape' || e.code === 'KeyP') {
-        if (g.settingsOpen) {
+        if (g.connectOpen) {
+          // The Connect screen handles its own keys.
+        } else if (g.settingsOpen) {
           if (e.code === 'Escape') g.closeSettings();
         } else if (g.phase === 'playing') {
           g.pause();
         } else if (g.phase === 'paused') {
           g.resume();
         }
-      } else if (e.code === 'KeyC' && (g.phase === 'playing' || g.phase === 'paused') && !g.settingsOpen) {
-        g.showToast(RECALIBRATE_TOAST);
+      } else if (e.code === 'KeyC' && (g.phase === 'playing' || g.phase === 'paused') && !g.settingsOpen && !g.connectOpen) {
+        recalibrate();
       }
     };
     const onPointer = () => sfx.unlock();
@@ -79,11 +92,12 @@ export default function Game() {
     <main className="game">
       <Scene />
       <div className="overlay">
-        {phase === 'title' && !settingsOpen && <Title />}
+        {phase === 'title' && !settingsOpen && !connectOpen && <Title />}
         {(phase === 'playing' || phase === 'paused') && <Hud />}
-        {phase === 'paused' && !settingsOpen && <Pause />}
-        {phase === 'results' && <Results />}
+        {phase === 'paused' && !settingsOpen && !connectOpen && <Pause />}
+        {phase === 'results' && !connectOpen && <Results />}
         {settingsOpen && <SettingsPanel />}
+        {connectOpen && <ConnectScreen />}
         <Toast />
       </div>
     </main>

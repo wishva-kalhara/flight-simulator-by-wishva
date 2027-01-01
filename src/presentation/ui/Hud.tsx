@@ -4,6 +4,8 @@ import { SCORE } from '@/game/config';
 import { runtime } from '@/presentation/scene/runtime';
 import { useGame } from '@/presentation/store/game';
 import { formatScore } from './format';
+import { useInputBadge } from './InputBadge';
+import { useSettings } from '@/presentation/store/settings';
 
 const MissIcon = ({ used }: { used: boolean }) =>
   used ? (
@@ -21,11 +23,13 @@ export function Hud() {
   const hud = useGame((s) => s.hud);
   const popup = useGame((s) => s.popup);
   const pause = useGame((s) => s.pause);
+  const badge = useInputBadge();
+  const tilt = useSettings((s) => s.inputSource === 'serial');
 
   const streakText =
     hud.ringsToNext > 0 ? `Streak ${hud.streak} · ${hud.ringsToNext} to ×${hud.multiplier + 1}` : `Streak ${hud.streak} · max multiplier`;
   const boostText =
-    hud.boostState === 'ready' ? 'Space · ready' : hud.boostState === 'boosting' ? 'Boosting' : `Recharging · ${hud.boostSecondsLeft} s`;
+    hud.boostState === 'ready' ? `${tilt ? 'Boost' : 'Space'} · ready` : hud.boostState === 'boosting' ? 'Boosting' : `Recharging · ${hud.boostSecondsLeft} s`;
 
   return (
     <>
@@ -45,10 +49,10 @@ export function Hud() {
           ))}
         </div>
         <div className="hud-box strong">
-          <span className="dot dot-cyan" aria-hidden="true" />
-          Keyboard
+          <span className={`dot ${badge.dot}`} aria-hidden="true" />
+          {badge.label}
         </div>
-        <button type="button" className="hud-box icon-btn" onClick={pause} aria-label="Pause (Esc)">
+        <button type="button" className="hud-box icon-btn" onClick={() => pause()} aria-label="Pause (Esc)">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
             <rect x="6" y="5" width="4" height="14" rx="1" />
             <rect x="14" y="5" width="4" height="14" rx="1" />

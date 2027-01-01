@@ -1,17 +1,18 @@
 'use client';
 
 import { SCORE } from '@/game/config';
+import { recalibrate, switchToKeyboard } from '@/presentation/controller';
 import { useGame } from '@/presentation/store/game';
 import { formatScore } from './format';
-
-export const RECALIBRATE_TOAST = 'Recalibrate is for the tilt controller (Phase 2). The keyboard needs no calibration.';
 
 export function Pause() {
   const hud = useGame((s) => s.hud);
   const resume = useGame((s) => s.resume);
   const openSettings = useGame((s) => s.openSettings);
+  const openConnect = useGame((s) => s.openConnect);
   const quitToTitle = useGame((s) => s.quitToTitle);
-  const showToast = useGame((s) => s.showToast);
+  const reason = useGame((s) => s.pauseReason);
+  const lost = useGame((s) => s.controllerLost);
 
   return (
     <div className="backdrop">
@@ -24,11 +25,34 @@ export function Pause() {
             Score {formatScore(hud.score)} · ×{hud.multiplier} · {hud.misses} of {SCORE.maxMisses} misses
           </span>
         </div>
+
+        {lost ? (
+          <div className="notice notice-red" role="alert">
+            <span className="field-label">Controller disconnected</span>
+            <span className="small">Reconnect it, or switch to the keyboard to keep flying.</span>
+            <div className="row-10">
+              <button type="button" className="btn btn-primary" onClick={openConnect} autoFocus>
+                Reconnect
+              </button>
+              <button type="button" className="btn btn-secondary" onClick={switchToKeyboard}>
+                Use keyboard
+              </button>
+            </div>
+          </div>
+        ) : (
+          reason === 'controller' && (
+            <div className="notice notice-green" role="status">
+              <span className="field-label">Controller reconnected</span>
+              <span className="small">Press Start on the controller, or Resume.</span>
+            </div>
+          )
+        )}
+
         <nav aria-label="Pause menu" className="stack-10">
-          <button type="button" className="btn btn-primary" onClick={resume} autoFocus>
+          <button type="button" className="btn btn-primary" onClick={resume} disabled={lost} autoFocus={!lost}>
             Resume <kbd>Esc</kbd>
           </button>
-          <button type="button" className="btn btn-secondary between" onClick={() => showToast(RECALIBRATE_TOAST)}>
+          <button type="button" className="btn btn-secondary between" onClick={() => recalibrate()}>
             Recalibrate controller <span className="muted small">C</span>
           </button>
           <button type="button" className="btn btn-secondary" onClick={openSettings}>

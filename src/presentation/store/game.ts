@@ -30,6 +30,9 @@ export interface RunSummary {
   endReason: EndReason;
 }
 
+/** Why the run is paused: the player asked, or the tilt controller lost its signal. */
+export type PauseReason = 'player' | 'controller';
+
 export interface Popup {
   id: number;
   kind: 'pass' | 'miss';
@@ -40,6 +43,11 @@ export interface Popup {
 interface GameStore {
   phase: Phase;
   settingsOpen: boolean;
+  /** The Connect & Calibrate screen (Phase 2). */
+  connectOpen: boolean;
+  pauseReason: PauseReason | null;
+  /** The controller is the chosen input but sends no data; resuming waits for it. */
+  controllerLost: boolean;
   /** Bumped on every new run; the render loop starts a fresh session when it changes. */
   runId: number;
   hud: HudState;
@@ -49,12 +57,15 @@ interface GameStore {
   highScores: HighScore[];
 
   startRun: () => void;
-  pause: () => void;
+  pause: (reason?: PauseReason) => void;
   resume: () => void;
   quitToTitle: () => void;
   finishRun: (run: RunSummary) => void;
   openSettings: () => void;
   closeSettings: () => void;
+  openConnect: () => void;
+  closeConnect: () => void;
+  setControllerLost: (lost: boolean) => void;
   setHud: (hud: HudState) => void;
   showPopup: (p: Omit<Popup, 'id'>) => void;
   showToast: (text: string) => void;
@@ -87,6 +98,9 @@ let nextId = 1;
 export const useGame = create<GameStore>()((set, get) => ({
   phase: 'title',
   settingsOpen: false,
+  connectOpen: false,
+  pauseReason: null,
+  controllerLost: false,
   runId: 0,
   hud: EMPTY_HUD,
   popup: null,
@@ -95,19 +109,33 @@ export const useGame = create<GameStore>()((set, get) => ({
   highScores: [],
 
   startRun: () => {
+    // The tilt controller is the chosen input but sends nothing: show the Connect screen instead.
+    if (get().controllerLost) {
+      set({ connectOpen: true, settingsOpen: false });
+      return;
+    }
     // A focused button would also react to Space / Enter while flying.
     blurFocus();
-    set((s) => ({ phase: 'playing', settingsOpen: false, runId: s.runId + 1, hud: EMPTY_HUD, popup: null }));
+    set((s) => ({
+      phase: 'playing',
+      settingsOpen: false,
+      connectOpen: false,
+      pauseReason: null,
+      runId: s.runId + 1,
+      hud: EMPTY_HUD,
+      popup: null,
+    }));
   },
-  pause: () => {
-    if (get().phase === 'playing') set({ phase: 'paused' });
+  pause: (reason = 'player') => {
+    if (get().phase === 'playing') set({ phase: 'paused', pauseReason: reason });
   },
   resume: () => {
-    if (get().phase !== 'paused') return;
+    const s = get();
+    if (s.phase !== 'paused' || s.controllerLost) return;
     blurFocus();
-    set({ phase: 'playing', settingsOpen: false });
+    set({ phase: 'playing', settingsOpen: false, connectOpen: false, pauseReason: null });
   },
-  quitToTitle: () => set({ phase: 'title', settingsOpen: false, popup: null }),
+  quitToTitle: () => set({ phase: 'title', settingsOpen: false, connectOpen: false, pauseReason: null, popup: null }),
   finishRun: (run) => {
     const entry: HighScore = {
       score: run.score,
@@ -122,6 +150,9 @@ export const useGame = create<GameStore>()((set, get) => ({
   },
   openSettings: () => set({ settingsOpen: true }),
   closeSettings: () => set({ settingsOpen: false }),
+  openConnect: () => set({ connectOpen: true, settingsOpen: false }),
+  closeConnect: () => set({ connectOpen: false }),
+  setControllerLost: (lost) => set({ controllerLost: lost }),
   setHud: (hud) => set({ hud }),
   showPopup: (p) => set({ popup: { ...p, id: nextId++ } }),
   showToast: (text) => set({ toast: { id: nextId++, text } }),

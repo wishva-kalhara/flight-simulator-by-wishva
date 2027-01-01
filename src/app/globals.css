@@ -283,6 +283,18 @@ input[type='checkbox'] {
   box-shadow: 0 0 0 3px rgba(94, 211, 243, 0.2);
 }
 
+.dot-green {
+  background: var(--green);
+  box-shadow: 0 0 0 3px rgba(61, 220, 132, 0.2);
+}
+.dot-red {
+  background: var(--red);
+  box-shadow: 0 0 0 3px rgba(255, 107, 107, 0.2);
+}
+.dot-off {
+  background: rgba(255, 255, 255, 0.35);
+}
+
 .tag {
   font-size: 12px;
   font-weight: 600;
@@ -851,6 +863,158 @@ input[type='range'] {
 .title-panel {
   scrollbar-width: thin;
   scrollbar-color: rgba(255, 255, 255, 0.25) transparent;
+}
+
+/* ---------- controller (Phase 2) ---------- */
+
+.notice {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px 18px;
+  border-radius: 14px;
+  border: 1px solid;
+}
+.notice .row-10 {
+  margin-top: 6px;
+}
+.notice-red {
+  background: rgba(255, 107, 107, 0.12);
+  border-color: rgba(255, 107, 107, 0.45);
+}
+.notice-green {
+  background: rgba(61, 220, 132, 0.1);
+  border-color: rgba(61, 220, 132, 0.4);
+}
+.error-text {
+  color: var(--red);
+}
+
+.connect-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+}
+.connect-step {
+  display: grid;
+  grid-template-columns: 36px 1fr;
+  gap: 16px;
+  align-items: start;
+}
+.connect-step.todo {
+  opacity: 0.55;
+}
+.step-badge {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-family: var(--grotesk);
+  font-weight: 700;
+  font-size: 16px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--line);
+}
+.connect-step.active .step-badge {
+  background: rgba(255, 182, 39, 0.16);
+  border-color: rgba(255, 182, 39, 0.6);
+  color: var(--amber-soft);
+}
+.connect-step.done .step-badge {
+  background: var(--green);
+  border-color: var(--green);
+  color: #06210f;
+}
+.status-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.link-btn {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--cyan);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.link-btn:disabled {
+  color: var(--dim);
+  opacity: 0.6;
+  cursor: default;
+}
+
+.tilt-card {
+  gap: 18px;
+}
+.tilt-view {
+  position: relative;
+  height: 200px;
+  border-radius: 14px;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  perspective: 520px;
+  background: linear-gradient(#2b5d8a, #6fa5cf 50%, #4d6b3a 50%, #35502a);
+}
+.tilt-plane {
+  position: relative;
+  transform-style: preserve-3d;
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.35));
+}
+.tilt-readouts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+}
+.axis-bar {
+  position: relative;
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.12);
+}
+.axis-bar::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -3px;
+  width: 2px;
+  height: 12px;
+  background: rgba(255, 255, 255, 0.5);
+}
+.axis-fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 3px;
+  background: var(--amber);
+}
+.button-test {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.test-chip {
+  padding: 8px 14px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 600;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--line);
+  color: var(--muted);
+}
+.test-chip.on {
+  background: rgba(61, 220, 132, 0.18);
+  border-color: var(--green);
+  color: var(--green);
 }
 
 @media (max-height: 820px) {

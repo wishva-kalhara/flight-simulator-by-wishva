@@ -62,7 +62,7 @@ export function GameLoop() {
   useFrame((_, dt) => {
     const g = useGame.getState();
     const control = runtime.input ? runtime.input.read() : NEUTRAL_CONTROL;
-    const start = control.start && !g.settingsOpen && !buttonHasFocus();
+    const start = control.start && !g.settingsOpen && !g.connectOpen && !buttonHasFocus();
     runtime.events = NO_EVENTS;
 
     if (g.runId !== lastRunId.current) {
@@ -93,6 +93,11 @@ export function GameLoop() {
         break;
       }
       case 'playing': {
+        if (g.controllerLost) {
+          // The tilt controller was unplugged or went quiet: freeze the run (PRD §7.8).
+          g.pause('controller');
+          break;
+        }
         const events = stepSession(s, control, dt);
         runtime.events = events;
         for (const e of events) {

@@ -140,14 +140,15 @@ The flight model reads **only** `ControlState`. Phase 1 ships `KeyboardInput`, a
 
 ### 6.3 Suggested folder layout
 ```
-app/                 Next.js routes (single page app-shell)
+src/app/             Next.js routes (single page app-shell), globals.css
 src/game/            flight model, ring spawner, scoring (pure TS, unit-testable)
 src/presentation/scene/   R3F components: Plane, Rings, World, Camera, Effects
 src/input/           ControlState, KeyboardInput, SerialInput (Phase 2)
 src/presentation/ui/      HUD and screens (React + CSS)
 src/presentation/store/   Zustand stores (UI and settings state)
-firmware/            ESP32 Arduino sketch (Phase 2)
+src/firmware/        ESP32 Arduino sketch (Phase 2)
 docs/                schematic.svg, wiring, mockups
+(root)               PRD.md, AGENTS.md, .claude/, package.json and tool configs only
 ```
 
 ### 6.4 Testing
@@ -243,6 +244,7 @@ The drawn schematic is [`docs/schematic.svg`](docs/schematic.svg): colour-coded 
 ```
 
 ### 7.5 Firmware (ESP32, Arduino framework)
+- **Code:** [`src/firmware/flight_controller/flight_controller.ino`](src/firmware/flight_controller/flight_controller.ino). Setup, upload and troubleshooting steps are in [`src/firmware/README.md`](src/firmware/README.md).
 - **Toolchain:** Arduino IDE 2.x with the *esp32 by Espressif* board package (or PlatformIO). Board: "ESP32 Dev Module".
 - **Libraries:** `Adafruit MPU6050` + `Adafruit Unified Sensor` (simplest), or the Electronic Cats `MPU6050` library if we later use the sensor's built-in DMP fusion.
 - **Startup:** LED blinks fast. The device averages the gyro for 2 s while held still to remove its *bias* (zero offset), then the LED turns solid on.
