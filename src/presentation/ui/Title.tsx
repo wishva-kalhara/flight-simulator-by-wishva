@@ -19,7 +19,7 @@ export function Title() {
   return (
     <>
       <section className="panel title-panel" aria-labelledby="title-heading">
-        <span className="brand">FLIGHT SIMULATOR BY WISHVA</span>
+        <span className="brand">WISHVA'S FLIGHT SIMULATOR</span>
         <div className="stack-12">
           <h1 id="title-heading" className="title-heading">
             Thread the rings.

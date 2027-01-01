@@ -1,4 +1,4 @@
-// Flight Simulator by Wishva: ESP32 or ESP8266 (NodeMCU) + MPU6050 tilt controller, firmware 0.6.0
+// Wishva's Flight Simulator: ESP32 or ESP8266 (NodeMCU) + MPU6050 tilt controller, firmware 0.6.0
 //
 // Switch on, connect, play. The controller opens its own Wi-Fi hotspot "Wishva's Flight Simulator"
 // (every controller has this same name). A phone, tablet or laptop that joins it is sent straight to the game, which this board serves itself:
@@ -179,7 +179,7 @@ String command = "";
 // Shown by the phone's or laptop's "sign in to this network" window, right after joining.
 const char WELCOME_PAGE[] PROGMEM = R"HTML(<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Flight Simulator by Wishva</title>
+<title>Wishva's Flight Simulator</title>
 <style>
 body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0a1422;color:#fff;
 font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;text-align:center}
@@ -627,7 +627,7 @@ void setup() {
 
   delay(50);
   Serial.println();
-  Serial.printf("# Flight Simulator by Wishva controller, firmware %s\n", FIRMWARE_VERSION);
+  Serial.printf("# Wishva's Flight Simulator controller, firmware %s\n", FIRMWARE_VERSION);
   if (startSensor()) {
     startCalibration();
   } else {

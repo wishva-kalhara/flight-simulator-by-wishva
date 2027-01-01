@@ -7,7 +7,7 @@ const Game = dynamic(() => import('./Game'), {
   ssr: false,
   loading: () => (
     <div className="loading" role="status">
-      <span className="brand">FLIGHT SIMULATOR BY WISHVA</span>
+      <span className="brand">WISHVA'S FLIGHT SIMULATOR</span>
       <span className="muted">Loading…</span>
     </div>
   ),

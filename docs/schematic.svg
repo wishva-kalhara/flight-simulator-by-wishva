@@ -1,9 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 860" width="1120" height="860" font-family="Inter, Segoe UI, Arial, sans-serif">
-  <title>Flight Simulator by Wishva controller schematic (Phase 2, firmware 0.4.0): ESP32 DevKit V1 and a GY-521 MPU6050, four wires, the board's own LED, Wi-Fi hotspot to the player's device</title>
+  <title>Wishva's Flight Simulator controller schematic (Phase 2, firmware 0.4.0): ESP32 DevKit V1 and a GY-521 MPU6050, four wires, the board's own LED, Wi-Fi hotspot to the player's device</title>
   <rect width="1120" height="860" fill="#FFFFFF"/>
 
   <!-- Title -->
-  <text x="80" y="58" font-size="26" font-weight="700" fill="#111">Flight Simulator by Wishva — controller schematic (Phase 2 · firmware 0.4.0)</text>
+  <text x="80" y="58" font-size="26" font-weight="700" fill="#111">Wishva's Flight Simulator — controller schematic (Phase 2 · firmware 0.4.0)</text>
   <text x="80" y="86" font-size="14" fill="#555">Two parts only: ESP32 DevKit V1 + GY-521 (MPU6050), joined by 4 wires over I²C · no buttons, no extra LED · Wi-Fi hotspot to the player's device · USB for power.</text>
   <text x="80" y="106" font-size="14" fill="#555">Pins are drawn in a logical order, not board order: match them by the labels printed on your boards.</text>
 

@@ -105,7 +105,7 @@ If you skip step 1, the controller still works over USB, and its Wi-Fi page says
 1. Open **Tools → Serial Monitor**, set it to **115200 baud**.
 2. Keep the controller still. You should see:
    ```
-   # Flight Simulator by Wishva controller, firmware 0.5.0
+   # Wishva's Flight Simulator controller, firmware 0.5.0
    # Calibrating the gyro: keep the controller still for 2 seconds
    # Wi-Fi hotspot "Wishva's Flight Simulator" is on (no password). Join it, and the game opens at http://192.168.4.1
    # Gyro bias 0.53, -1.20 deg/s. Streaming.
