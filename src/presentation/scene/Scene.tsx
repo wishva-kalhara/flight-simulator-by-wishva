@@ -5,6 +5,7 @@ import { Bloom, EffectComposer } from '@react-three/postprocessing';
 import { useSettings, type Quality } from '@/presentation/store/settings';
 import { Bursts } from './Bursts';
 import { ChaseCamera } from './ChaseCamera';
+import { Explosion } from './Explosion';
 import { GameLoop } from './GameLoop';
 import { Plane } from './Plane';
 import { RingMarker } from './RingMarker';
@@ -31,6 +32,7 @@ export default function Scene() {
       <Rings />
       <Bursts />
       <Plane />
+      <Explosion />
       <RingMarker />
       {quality !== 'low' && (
         <EffectComposer multisampling={quality === 'high' ? 4 : 0}>

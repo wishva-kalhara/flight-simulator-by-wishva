@@ -1,6 +1,7 @@
 'use client';
 
 import { useGame } from '@/presentation/store/game';
+import { isTiltSource } from '@/input/types';
 import { useSettings } from '@/presentation/store/settings';
 import { formatScore } from './format';
 import { useInputBadge } from './InputBadge';
@@ -9,7 +10,7 @@ export function Title() {
   const startRun = useGame((s) => s.startRun);
   const openSettings = useGame((s) => s.openSettings);
   const openConnect = useGame((s) => s.openConnect);
-  const tilt = useSettings((s) => s.inputSource === 'serial');
+  const tilt = useSettings((s) => isTiltSource(s.inputSource));
   const badge = useInputBadge();
   const highScores = useGame((s) => s.highScores);
   const best = highScores[0]?.score ?? 0;

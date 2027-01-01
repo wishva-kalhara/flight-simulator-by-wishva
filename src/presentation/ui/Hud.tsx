@@ -6,6 +6,7 @@ import { useGame } from '@/presentation/store/game';
 import { formatScore } from './format';
 import { useInputBadge } from './InputBadge';
 import { useSettings } from '@/presentation/store/settings';
+import { isTiltSource } from '@/input/types';
 
 const MissIcon = ({ used }: { used: boolean }) =>
   used ? (
@@ -24,7 +25,7 @@ export function Hud() {
   const popup = useGame((s) => s.popup);
   const pause = useGame((s) => s.pause);
   const badge = useInputBadge();
-  const tilt = useSettings((s) => s.inputSource === 'serial');
+  const tilt = useSettings((s) => isTiltSource(s.inputSource));
 
   const streakText =
     hud.ringsToNext > 0 ? `Streak ${hud.streak} · ${hud.ringsToNext} to ×${hud.multiplier + 1}` : `Streak ${hud.streak} · max multiplier`;

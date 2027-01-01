@@ -28,8 +28,8 @@ Phase 1 produces a complete, fun game you can play on a keyboard. Phase 2 adds t
 ### Non-goals (v1)
 - Realistic flight physics (lift, drag, stalls).
 - Multiplayer, accounts, online leaderboards or any backend.
-- Mobile or touch controls.
-- Wireless controller. Bluetooth is planned as a **v2 upgrade** (see §12).
+- Touch controls. (Phones and tablets can open the game from the controller's hotspot, §7.9, but they fly it with the controller.)
+- Bluetooth controller (planned as a **v2 upgrade**, see §12). A **Wi-Fi link** was added to Phase 2 (§7.9): the controller opens its own hotspot and serves the game. It still uses USB power or a power bank.
 - Yaw (twisting the controller) as a control input.
 - A custom PCB, battery power or a polished enclosure (Phase 2 ends with a simple handheld build).
 
@@ -37,7 +37,7 @@ Phase 1 produces a complete, fun game you can play on a keyboard. Phase 2 adds t
 
 - **User:** the project owner and friends playing on a laptop or desktop.
 - **Phase 1 browsers:** any modern desktop browser (Chrome, Edge, Firefox, Safari).
-- **Phase 2 browsers:** **Chrome or Edge on desktop only.** The Web Serial API does not exist in Firefox or Safari. The page must be served over `https://` or `http://localhost`.
+- **Phase 2 browsers:** over **USB**, **Chrome or Edge on desktop only** (the Web Serial API does not exist in Firefox or Safari; the page must be served over `https://` or `http://localhost`). Over **Wi-Fi** (§7.9), any modern browser on any device (laptop, tablet or phone), with the game opened from the controller itself at `http://192.168.4.1`, or from `http://localhost:3000` during development. Browsers block the controller's plain `ws://` link on `https://` pages.
 - **Performance target:** a steady 60 fps on a mid-range laptop with integrated graphics.
 
 ## 4. Game design
@@ -128,7 +128,7 @@ interface ControlState {
 }
 
 interface InputSource {
-  id: 'keyboard' | 'serial' /* | 'ble' in v2 */;
+  id: 'keyboard' | 'serial' | 'wifi' /* | 'ble' in v2 */;
   connect(): Promise<void>;
   disconnect(): void;
   read(): ControlState;          // called once per frame
@@ -136,7 +136,7 @@ interface InputSource {
 }
 ```
 
-The flight model reads **only** `ControlState`. Phase 1 ships `KeyboardInput`, and Phase 2 adds `SerialInput`. Nothing else in the game changes.
+The flight model reads **only** `ControlState`. Phase 1 ships `KeyboardInput`, and Phase 2 adds `TiltInput` (`src/input/tilt.ts`), which reads the controller over USB (Web Serial) or Wi-Fi (a WebSocket wrapped to look like a serial port, `src/input/wifi.ts`). Nothing else in the game changes.
 
 ### 6.3 Suggested folder layout
 ```
@@ -160,13 +160,14 @@ docs/                schematic.svg, wiring, mockups
 
 ### 7.1 How it works (beginner overview)
 ```
- [MPU6050 sensor] --I²C (2 wires)--> [ESP32] --USB cable (serial)--> [Browser: Web Serial] --> game
-   measures tilt                    filters, adds            reads lines of text,
-   & rotation speed                 button states             turns them into ControlState
+ [MPU6050 sensor] --I²C (2 wires)--> [ESP32] --USB cable (serial)----> [Browser: Web Serial] --> game
+   measures tilt                    filters, adds   \--Wi-Fi (WebSocket)--> [Browser: WebSocket]
+   & rotation speed                 button states             reads lines of text,
+                                                              turns them into ControlState
 ```
 - The **MPU6050** contains an accelerometer (it senses gravity, so it knows which way is down) and a gyroscope (it senses rotation speed).
 - The **ESP32** reads both about 200 times a second and combines them with a **complementary filter**. The gyro gives smooth, fast response and the accelerometer corrects drift. The result is stable **roll** and **pitch** angles.
-- It sends those angles plus the button states over USB as a short line of text, about 60 times a second.
+- It sends those angles plus the button states as a short line of text, about 60 times a second, over USB and over its own Wi-Fi hotspot at the same time.
 - The browser converts angles to the −1..+1 control range using the dead zone, maximum tilt and sensitivity settings.
 
 ### 7.2 Bill of materials (BOM)
@@ -246,13 +247,15 @@ The drawn schematic is [`docs/schematic.svg`](docs/schematic.svg): colour-coded 
 ### 7.5 Firmware (ESP32, Arduino framework)
 - **Code:** [`src/firmware/flight_controller/flight_controller.ino`](src/firmware/flight_controller/flight_controller.ino). Setup, upload and troubleshooting steps are in [`src/firmware/README.md`](src/firmware/README.md).
 - **Toolchain:** Arduino IDE 2.x with the *esp32 by Espressif* board package (or PlatformIO). Board: "ESP32 Dev Module".
-- **Libraries:** `Adafruit MPU6050` + `Adafruit Unified Sensor` (simplest), or the Electronic Cats `MPU6050` library if we later use the sensor's built-in DMP fusion.
+- **Libraries:** `Adafruit MPU6050` + `Adafruit Unified Sensor` (simplest), or the Electronic Cats `MPU6050` library if we later use the sensor's built-in DMP fusion. For Wi-Fi: `WebSockets` (Markus Sattler); `WiFi` (hotspot), `WebServer` and `DNSServer` come with the board package.
+- **Partition scheme:** **Huge APP (3MB No OTA/1MB SPIFFS)**, because the game is stored inside the firmware (§7.9). The default 1.2 MB app space is too small.
 - **Startup:** LED blinks fast. The device averages the gyro for 2 s while held still to remove its *bias* (zero offset), then the LED turns solid on.
 - **Loop:** read the sensor at about 200 Hz, then apply the complementary filter (α ≈ 0.98):
   `angle = α·(angle + gyroRate·dt) + (1−α)·accelAngle`
 - **Buttons:** debounced (about 20 ms) with internal pull-ups.
 - **Output:** one line every ~16 ms (≈60 Hz) at **115200 baud**.
-- **LED states:** fast blink = calibrating · solid = streaming · slow blink = sensor not found (check wiring).
+- **LED states:** fast blink = calibrating · solid = hotspot on and streaming · slow blink = sensor not found (check wiring).
+- **Version:** firmware 0.2.0 added Wi-Fi through a home network; **0.3.0** replaces that with the controller's own hotspot, which also serves the game (§7.9).
 
 ### 7.6 Serial protocol v1 (ESP32 → browser)
 Plain text, one message per line, easy to read in the Arduino Serial Monitor:
@@ -289,6 +292,30 @@ Optional light smoothing (exponential, about 50 ms) removes hand jitter.
 - The last-used port is remembered, so the game can auto-reconnect to a previously approved port.
 - If the controller disconnects mid-run, the game **auto-pauses** and shows "Controller disconnected — reconnect or switch to keyboard".
 
+### 7.9 Wi-Fi link: switch on, connect, play (added to Phase 2)
+The ESP32 has 2.4 GHz Wi-Fi built in, so no extra parts are needed. The controller does not join any other network: it **is** the network, and it serves the game too. A player needs no app, no internet and no computer, and there is no Wi-Fi name or password to type into the board.
+
+**What the player does**
+1. Switch the controller on.
+2. On a phone, tablet or laptop, join the Wi-Fi **`Flight Controller XXXX`** (the last 4 characters come from the board's MAC address, so two controllers in one room have different names). Open by default.
+3. The device's "sign in to this network" window opens a welcome page with a **Play** button. Tap it; the game opens and connects to the controller by itself.
+
+**How the board does it**
+- **Hotspot:** `WiFi.softAP`, address **192.168.4.1**, channel 6, up to 4 devices. `HOTSPOT_PASSWORD` in the sketch can lock it (8+ characters); it stays in the sketch the owner uploads, never in the game.
+- **Captive portal:** a DNS server answers **every** name with 192.168.4.1, so the checks phones and laptops make when they join a network ("am I online?") reach the board. A device that hasn't seen the welcome page yet is redirected to `http://192.168.4.1/welcome`, which makes the device show its sign-in window. Once a device has opened `/welcome` or the game, its checks get the "online" answer (Android/Chrome `generate_204`, Apple `hotspot-detect.html`, Windows `connecttest.txt` / `ncsi.txt`, Firefox `success.txt`), so it stops asking and stays on the Wi-Fi. Windows' own browser link (`msftconnecttest.com/redirect`) goes straight to the game. The list of such devices is cleared when the last one leaves.
+- **Game server:** a web server on **port 80** serves the game from flash. `npm run pack:controller` runs `next build` (static export to `out/`) and then `src/firmware/tools/pack-web.mjs`, which gzips every file and writes them as byte arrays into `src/firmware/flight_controller/src/web_assets.h` (generated, not in git). One upload puts the controller code and the game on the board. About **750 KB** gzipped today; the script warns past ~1.9 MB. Files under `/_next/static/` have hashed names, so they are sent with a one-year cache; pages are sent with `no-cache`. Without the header the sketch still builds, and its page tells you to run the pack step.
+- **Tilt stream:** a WebSocket server on **port 81** (`ws://192.168.4.1:81/`). Each message is one protocol-v1 line without the newline; the browser sends `PING` and `CAL` the same way.
+- **Browser side:** `WifiLink` / `WifiPort` (`src/input/wifi.ts`) give `TiltInput` a serial-port-shaped object, so parsing, smoothing, calibration, the Start-button gestures and the auto-pause all work unchanged. The address is always `192.168.4.1`. When the page itself came from the controller (`location.hostname` is `192.168.4.1`), the game picks the Wi-Fi controller as its input on first start and connects by itself; while Wi-Fi is the chosen input it retries every 3 s.
+- **USB stays** for development: `npm run dev` on a computer, Chrome or Edge, USB cable. The same lines go out over both links at once.
+
+**Limits**
+- The device has no internet while it is on the controller's Wi-Fi, and it says so. Some devices move back to a Wi-Fi with internet or to mobile data by themselves; the player may need to choose "stay connected" or turn mobile data off.
+- The sign-in window is a small browser: the game runs in it, but full screen and saved best scores (`localStorage`) need the normal browser at `http://192.168.4.1`. The welcome page says so.
+- Sending the game's largest file (about 300 KB gzipped) holds up the board's loop for a moment. This only happens while the page loads, not during a run, and the filter clamps the time step so the angles don't jump.
+- `https://` pages can't open `ws://` (mixed content), so the hosted game is `http://` only.
+- Wi-Fi uses more power than USB alone (about 100 mA more), which matters once a battery is added.
+- **Choosing it by hand:** Settings → Input source → **Wi-Fi controller**, or the **USB cable / Wi-Fi** choice at the top of the Connect screen.
+
 ## 8. Milestones
 
 ### Phase 1 — Web game + keyboard
@@ -307,6 +334,7 @@ Optional light smoothing (exponential, about 50 ms) removes hand jitter.
 | M2.1 | Breadboard + sensor test | Circuit wired per §7.3; Arduino Serial Monitor shows changing raw sensor values |
 | M2.2 | Firmware | Filtered roll and pitch, buttons and LED states work; outputs protocol v1 at ~60 Hz |
 | M2.3 | Web Serial integration | `SerialInput` connects, parses and maps tilt; Connect & Calibrate screen working; disconnect auto-pauses |
+| M2.3b | Wi-Fi link | After `npm run pack:controller` and one upload: switch on, join `Flight Controller XXXX` from a phone, tablet and laptop, the welcome page opens by itself, Play loads the game from the board, it connects and flies, auto-pauses when the link drops and reconnects by itself |
 | M2.4 | Handheld build | Breadboard or parts mounted in a simple handle (cardboard or 3D-printed); comfortable to hold for a full run |
 
 ## 9. Acceptance criteria
@@ -339,7 +367,10 @@ The `.dc.html` copies are kept as a reference. They need the canvas runtime, so 
 | Risk | Mitigation |
 |---|---|
 | Gyro drift or jittery angles | Complementary filter + startup bias calibration + browser dead zone and smoothing. Yaw (the axis that drifts most) isn't used. |
-| Web Serial only works in Chrome/Edge | Documented; the keyboard always works as a fallback; BLE in v2 has the same limitation, so this is accepted |
+| Web Serial only works in Chrome/Edge | Documented; the keyboard always works as a fallback; the Wi-Fi link works in any browser |
+| A device doesn't open the sign-in window, or leaves the controller's Wi-Fi because it has no internet | The address is always `http://192.168.4.1`; the Connect screen and welcome page say to stay connected; USB for development |
+| The game outgrows the firmware's space | Huge APP partition (3 MB); the pack script reports the size and warns before it is too big; fonts and chunks are the bulk and can be trimmed |
+| An `https://` page blocks `ws://` | The controller serves the game over `http://`; in development use `http://localhost:3000` |
 | Board not detected on Windows | Check for a charge-only cable and the CH340/CP210x driver (§7.2 note D) |
 | Headers on the GY-521 need soldering | Buy pre-soldered or get help (§7.2 note C) |
 | Loose breadboard wires causing random dropouts | LED status + "sensor not found" state; PING handshake; press wires in firmly; move to the handheld build in M2.4 |

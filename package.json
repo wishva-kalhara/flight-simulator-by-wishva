@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "pack:controller": "next build && node src/firmware/tools/pack-web.mjs",
     "start": "next start",
     "test": "vitest run",
     "test:watch": "vitest",

@@ -10,7 +10,7 @@ import { createSession, nextRing, stepSession, type GameEvent, type GameSession 
 import { NEUTRAL_CONTROL } from '@/input/types';
 import { useGame, type HudState, type Phase, type RunSummary } from '@/presentation/store/game';
 import { sfx } from '@/presentation/ui/sfx';
-import { newSeed, runtime } from './runtime';
+import { CRASH_SECONDS, newSeed, runtime } from './runtime';
 
 /** Priority of the game loop: runs before the camera (-1) and the effects (0). */
 export const LOOP_PRIORITY = -2;
@@ -69,11 +69,13 @@ export function GameLoop() {
       // A new run: fresh world, rings and score.
       lastRunId.current = g.runId;
       runtime.session = createSession(newSeed());
+      runtime.crash = null;
       wasBoosting.current = false;
       hudTimer.current = HUD_INTERVAL;
     } else if (g.phase === 'title' && lastPhase.current !== 'title') {
       // Back on the title screen: the autopilot gets a fresh flight.
       runtime.session = createSession(newSeed());
+      runtime.crash = null;
     }
     lastPhase.current = g.phase;
 
@@ -93,6 +95,12 @@ export function GameLoop() {
         break;
       }
       case 'playing': {
+        if (runtime.crash) {
+          // The plane hit the ground: let the explosion play, then show the results.
+          runtime.crash.age += Math.min(dt, 0.1);
+          if (runtime.crash.age >= CRASH_SECONDS) g.finishRun(summarize(s));
+          break;
+        }
         if (g.controllerLost) {
           // The tilt controller was unplugged or went quiet: freeze the run (PRD §7.8).
           g.pause('controller');
@@ -109,6 +117,7 @@ export function GameLoop() {
             g.showPopup({ kind: 'miss', points: 0, perfect: false });
           } else {
             sfx.crash();
+            runtime.crash = { position: { ...s.plane.position }, age: 0 };
           }
         }
         const boosting = isBoosting(s.plane);
@@ -120,7 +129,7 @@ export function GameLoop() {
           hudTimer.current = 0;
           g.setHud(hudFor(s));
         }
-        if (s.over) g.finishRun(summarize(s));
+        if (s.over && !runtime.crash) g.finishRun(summarize(s));
         break;
       }
       case 'paused':

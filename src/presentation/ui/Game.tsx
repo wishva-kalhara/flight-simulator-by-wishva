@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { autopilot } from '@/game/autopilot';
 import { nextRing } from '@/game/session';
 import { combineInputs } from '@/input/combined';
+import { isTiltSource } from '@/input/types';
 import { KeyboardInput } from '@/input/keyboard';
 import { createController, recalibrate } from '@/presentation/controller';
 import Scene from '@/presentation/scene/Scene';
@@ -35,9 +36,9 @@ export default function Game() {
     void keyboard.connect();
     const controller = createController();
     runtime.controller = controller;
-    runtime.input = combineInputs(keyboard, controller, () => useSettings.getState().inputSource === 'serial');
-    // A player who flew with the controller last time gets it back without the port picker.
-    if (useSettings.getState().inputSource === 'serial') void controller.reconnect();
+    runtime.input = combineInputs(keyboard, controller, () => isTiltSource(useSettings.getState().inputSource));
+    // A player who flew with the controller last time gets it back without the port picker (USB) or a click (Wi-Fi).
+    if (isTiltSource(useSettings.getState().inputSource)) void controller.reconnect();
     if (process.env.NODE_ENV !== 'production') {
       // Dev-only handle for debugging from the browser console; not in the built game.
       (window as unknown as { __omni: unknown }).__omni = { runtime, useGame, useSettings, useController, keyboard, controller, autopilot, nextRing };

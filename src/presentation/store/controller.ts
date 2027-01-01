@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import type { SerialInfo } from '@/input/serial';
+import type { TiltInfo } from '@/input/tilt';
 
 export interface Pose {
   roll: number;
@@ -9,14 +9,14 @@ export interface Pose {
 
 interface ControllerStore {
   /** Connection state of the tilt controller, as the UI shows it. */
-  info: SerialInfo;
+  info: TiltInfo;
   /** The pose saved as "level" (degrees). Null until the first calibration. Saved on this device. */
   offsets: Pose | null;
-  setInfo: (info: SerialInfo) => void;
+  setInfo: (info: TiltInfo) => void;
   setOffsets: (offsets: Pose) => void;
 }
 
-export const DISCONNECTED: SerialInfo = {
+export const DISCONNECTED: TiltInfo = {
   status: 'disconnected',
   signal: 'waiting',
   port: null,
@@ -39,4 +39,4 @@ export const useController = create<ControllerStore>()(
 );
 
 /** True while the controller is connected and packets are arriving. */
-export const isLiveInfo = (info: SerialInfo): boolean => info.status === 'connected' && info.signal === 'live';
+export const isLiveInfo = (info: TiltInfo): boolean => info.status === 'connected' && info.signal === 'live';

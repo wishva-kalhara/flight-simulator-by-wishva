@@ -71,7 +71,7 @@ export function Results() {
 
         <div className="row-end">
           <button type="button" className="btn btn-secondary" onClick={quitToTitle}>
-            Title
+            Home
           </button>
           <button type="button" className="btn btn-primary" onClick={startRun}>
             Play again <kbd>Enter</kbd>

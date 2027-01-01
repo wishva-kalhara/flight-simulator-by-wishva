@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { combineInputs } from './combined';
-import { SIGNAL_LOST_MS, SerialInput, type WebSerial, type WebSerialPort } from './serial';
+import { SIGNAL_LOST_MS, TiltInput, type WebSerial, type WebSerialPort } from './tilt';
 import { NEUTRAL_CONTROL, type InputSource } from './types';
 
 /** A stand-in for a Web Serial port: the test pushes text in and reads what the game wrote. */
@@ -50,7 +50,7 @@ class FakeSerial extends EventTarget implements WebSerial {
 
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
-let current: SerialInput | null = null;
+let current: TiltInput | null = null;
 afterEach(() => {
   current?.dispose();
   current = null;
@@ -62,7 +62,7 @@ function setup(over: { invertPitch?: boolean; offsets?: { roll: number; pitch: n
   const serial = new FakeSerial(port);
   const onHold = vi.fn();
   const onInfo = vi.fn();
-  const input = new SerialInput({
+  const input = new TiltInput({
     serial,
     now: () => t,
     mapping: () => ({ deadZone: 3, maxTilt: 35, sensitivity: 1, invertPitch: over.invertPitch ?? false }),
@@ -88,7 +88,7 @@ async function packet(s: ReturnType<typeof setup>, line: string) {
   s.advance(16);
 }
 
-describe('SerialInput', () => {
+describe('TiltInput', () => {
   it('connects through the picker and reads packets', async () => {
     const s = setup();
     await s.input.connect();
@@ -206,7 +206,7 @@ describe('SerialInput', () => {
   });
 
   it('says so when the browser has no Web Serial', async () => {
-    const input = new SerialInput({ serial: null, mapping: () => ({ deadZone: 3, maxTilt: 35, sensitivity: 1, invertPitch: false }), offsets: () => ({ roll: 0, pitch: 0 }) });
+    const input = new TiltInput({ serial: null, mapping: () => ({ deadZone: 3, maxTilt: 35, sensitivity: 1, invertPitch: false }), offsets: () => ({ roll: 0, pitch: 0 }) });
     expect(input.supported).toBe(false);
     await input.connect();
     expect(input.status).toBe('error');

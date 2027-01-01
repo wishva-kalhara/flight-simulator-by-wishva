@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { BUTTON_BOOST, BUTTON_START, mapTilt, wrapDegrees } from '@/input/serialProtocol';
-import { recalibrate, syncControllerLost, switchToKeyboard } from '@/presentation/controller';
+import { blockedByHttps, CONTROLLER_HOST, HOTSPOT_NAME, servedByController } from '@/input/wifi';
+import { chooseLink, recalibrate, syncControllerLost, switchToKeyboard } from '@/presentation/controller';
 import { runtime } from '@/presentation/scene/runtime';
 import { isLiveInfo, useController } from '@/presentation/store/controller';
 import { useGame } from '@/presentation/store/game';
@@ -114,14 +115,20 @@ function TiltPreview() {
   );
 }
 
-/** Phase 2: plug in the ESP32, pick its port, save the level pose, then fly. */
+/** Phase 2: connect the ESP32 over USB or Wi-Fi, save the level pose, then fly. */
 export function ConnectScreen() {
   const info = useController((s) => s.info);
+  const source = useSettings((s) => s.inputSource);
+  const [link, setLink] = useState<'serial' | 'wifi'>(() => runtime.controller?.id ?? (source === 'wifi' ? 'wifi' : 'serial'));
+  const wifi = link === 'wifi';
   const offsets = useController((s) => s.offsets);
   const phase = useGame((s) => s.phase);
   const [calibratedNow, setCalibratedNow] = useState(false);
   const [counting, setCounting] = useState(false);
-  const supported = runtime.controller?.supported ?? false;
+  const supported = wifi || (runtime.controller?.supported ?? false);
+  const https = wifi && blockedByHttps();
+  // This page came from the controller over its hotspot: the Wi-Fi is already joined.
+  const hosted = servedByController();
   const connected = info.status === 'connected';
   const live = isLiveInfo(info);
   const calibrated = calibratedNow || offsets !== null;
@@ -143,8 +150,15 @@ export function ConnectScreen() {
     }, 1000);
   };
 
+  const pickLink = (kind: 'serial' | 'wifi') => {
+    if (kind === link) return;
+    setLink(kind);
+    setCalibratedNow(false);
+    chooseLink(kind);
+  };
+
   const fly = () => {
-    useSettings.getState().set({ inputSource: 'serial' });
+    useSettings.getState().set({ inputSource: link });
     if (runtime.controller) runtime.controller.autoReconnect = true;
     syncControllerLost();
     const g = useGame.getState();
@@ -160,7 +174,7 @@ export function ConnectScreen() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.repeat) return;
+      if (e.repeat || e.target instanceof HTMLInputElement) return;
       if (e.code === 'Escape') close();
       else if (e.code === 'KeyC') calibrate();
     };
@@ -173,7 +187,9 @@ export function ConnectScreen() {
     : connected
       ? [`Connected · ${info.port ?? 'Serial port'}`, info.firmware && `fw ${info.firmware}`].filter(Boolean).join(' · ')
       : info.status === 'connecting'
-        ? 'Connecting…'
+        ? wifi
+          ? 'Looking for the controller…'
+          : 'Connecting…'
         : 'Not connected';
   const signalText = !connected
     ? null
@@ -181,7 +197,9 @@ export function ConnectScreen() {
       ? `${info.packetsPerSecond || '—'} packets/s`
       : info.signal === 'waiting'
         ? 'Waiting for data… the board calibrates its gyro for 2 s after a reset. Keep it still.'
-        : 'No data for a moment. Check the cable, or press the board’s EN button.';
+        : wifi
+          ? 'No data for a moment. The controller may be out of Wi-Fi range.'
+          : 'No data for a moment. Check the cable, or press the board’s EN button.';
   const dotClass = live ? 'dot-green' : info.status === 'error' || (connected && info.signal === 'lost') ? 'dot-red' : connected ? 'dot-cyan' : 'dot-off';
 
   return (
@@ -191,15 +209,49 @@ export function ConnectScreen() {
           <h1 id="connect-heading" className="heading-32">
             Connect your controller
           </h1>
-          <span className="small dim">Phase 2 · ESP32 + MPU6050</span>
+          <span className="small dim">Phase 2 · ESP32 + MPU6050 · {wifi ? 'Wi-Fi' : 'USB'}</span>
         </header>
 
         <div className="settings-grid">
           <ol className="connect-steps">
-            <Step n={1} state={connected ? 'done' : 'active'} title="Plug the ESP32 into this computer">
-              <span className="small dim">Use a USB data cable. A charge-only cable gives no port to choose.</span>
-            </Step>
-            <Step n={2} state={live ? 'done' : 'active'} title="Choose the serial port">
+            <li className="connect-link">
+              <span id="link-label" className="field-label">
+                How is it connected?
+              </span>
+              <div role="group" aria-labelledby="link-label" className="segmented">
+                <button type="button" aria-pressed={!wifi} className={wifi ? undefined : 'on'} onClick={() => pickLink('serial')}>
+                  USB cable
+                </button>
+                <button type="button" aria-pressed={wifi} className={wifi ? 'on' : undefined} onClick={() => pickLink('wifi')}>
+                  Wi-Fi
+                </button>
+              </div>
+            </li>
+            {wifi ? (
+              hosted ? (
+                <Step n={1} state="done" title="You are on the controller’s Wi-Fi">
+                  <span className="small dim">This page came from the controller itself, so there is nothing to set up.</span>
+                </Step>
+              ) : (
+                <Step n={1} state={connected ? 'done' : 'active'} title="Join the controller’s Wi-Fi">
+                  <ol className="small dim setup-list">
+                    <li>Switch the controller on.</li>
+                    <li>
+                      On this device, join the Wi-Fi network <strong>{HOTSPOT_NAME}</strong> followed by 4 letters or digits. It has no
+                      password.
+                    </li>
+                    <li>
+                      The game then opens by itself. If it does not, go to <strong>http://{CONTROLLER_HOST}</strong>.
+                    </li>
+                  </ol>
+                </Step>
+              )
+            ) : (
+              <Step n={1} state={connected ? 'done' : 'active'} title="Plug the ESP32 into this computer">
+                <span className="small dim">Use a USB data cable. A charge-only cable gives no port to choose.</span>
+              </Step>
+            )}
+            <Step n={2} state={live ? 'done' : 'active'} title={wifi ? 'Connect to it' : 'Choose the serial port'}>
               <div className="row-10">
                 {connected ? (
                   <button type="button" className="btn btn-secondary" onClick={() => runtime.controller?.disconnect()}>
@@ -209,7 +261,7 @@ export function ConnectScreen() {
                   <button
                     type="button"
                     className="btn btn-primary"
-                    disabled={!supported || info.status === 'connecting'}
+                    disabled={!supported || https || info.status === 'connecting'}
                     onClick={() => void runtime.controller?.connect()}
                   >
                     Connect
@@ -222,8 +274,19 @@ export function ConnectScreen() {
               </div>
               {signalText && <span className="small dim">{signalText}</span>}
               {info.error && <span className="small error-text">{info.error}</span>}
+              {https && (
+                <span className="small error-text">
+                  This page is on https, and browsers block the plain ws:// link the controller uses. Open the game over http, or use USB.
+                </span>
+              )}
               <span className="small dim">
-                {supported ? 'Works in Chrome and Edge (Web Serial). 115200 baud.' : 'Open the game in Chrome or Edge on a computer to use the controller.'}
+                {wifi
+                  ? 'Stay on the controller’s Wi-Fi while you play. If this device says “no internet”, choose to stay connected.'
+                  : supported
+                    ? 'Works in Chrome and Edge (Web Serial). 115200 baud.'
+                    : hosted
+                      ? 'USB needs the game running on a computer (npm run dev) in Chrome or Edge. Here, choose Wi-Fi.'
+                      : 'Open the game in Chrome or Edge on a computer to use a USB cable, or choose Wi-Fi.'}
               </span>
             </Step>
             <Step n={3} state={calibratedNow ? 'done' : live ? 'active' : 'todo'} title="Hold it level, then calibrate">

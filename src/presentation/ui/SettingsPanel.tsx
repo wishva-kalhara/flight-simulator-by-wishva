@@ -1,6 +1,8 @@
 'use client';
 
-import { runtime } from '@/presentation/scene/runtime';
+import { webSerial } from '@/input/tilt';
+import { isTiltSource } from '@/input/types';
+import { CONTROLLER_HOST } from '@/input/wifi';
 import { isLiveInfo, useController } from '@/presentation/store/controller';
 import { useGame } from '@/presentation/store/game';
 import { useSettings, type Quality } from '@/presentation/store/settings';
@@ -16,8 +18,9 @@ export function SettingsPanel() {
   const openConnect = useGame((s) => s.openConnect);
   const s = useSettings();
   const info = useController((c) => c.info);
-  const supported = runtime.controller?.supported ?? false;
-  const tilt = s.inputSource === 'serial';
+  // USB needs Web Serial (Chrome / Edge); Wi-Fi works in any browser.
+  const supported = webSerial() !== null;
+  const tilt = isTiltSource(s.inputSource);
 
   return (
     <div className="backdrop settings-backdrop">
@@ -47,16 +50,22 @@ export function SettingsPanel() {
                 </button>
                 <button
                   type="button"
-                  aria-pressed={tilt}
-                  className={tilt ? 'on' : undefined}
+                  aria-pressed={s.inputSource === 'serial'}
+                  className={s.inputSource === 'serial' ? 'on' : undefined}
                   disabled={!supported}
                   title={supported ? 'ESP32 tilt controller over USB' : 'Needs Chrome or Edge (Web Serial)'}
                   onClick={() => s.set({ inputSource: 'serial' })}
                 >
                   USB controller {!supported && <span className="seg-note">Chrome / Edge</span>}
                 </button>
-                <button type="button" disabled title="Planned after Phase 2">
-                  Bluetooth <span className="seg-note">Later</span>
+                <button
+                  type="button"
+                  aria-pressed={s.inputSource === 'wifi'}
+                  className={s.inputSource === 'wifi' ? 'on' : undefined}
+                  title={`ESP32 tilt controller over its own Wi-Fi (${CONTROLLER_HOST})`}
+                  onClick={() => s.set({ inputSource: 'wifi' })}
+                >
+                  Wi-Fi controller
                 </button>
               </div>
             </div>
@@ -65,7 +74,7 @@ export function SettingsPanel() {
                 <button type="button" className="btn btn-secondary" onClick={openConnect}>
                   {isLiveInfo(info) ? 'Calibrate controller' : 'Connect controller'}
                 </button>
-                <span className="small dim">{isLiveInfo(info) ? `Connected · ${info.port ?? 'Serial port'}` : 'Not connected'}</span>
+                <span className="small dim">{isLiveInfo(info) ? `Connected · ${info.port ?? 'Serial port'}` : s.inputSource === 'wifi' ? 'Not connected · join the controller’s Wi-Fi' : 'Not connected'}</span>
               </div>
             )}
             <div className="stack-8">

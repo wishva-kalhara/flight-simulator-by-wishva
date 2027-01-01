@@ -367,6 +367,12 @@ kbd {
   background: rgba(255, 255, 255, 0.14);
 }
 
+/* Next to "Play again" on the Results panel, the secondary button matches its height. */
+.results-panel .row-end .btn-secondary {
+  height: 56px;
+  border-radius: 14px;
+}
+
 .btn.between,
 .title-panel .btn-secondary {
   justify-content: space-between;
@@ -897,6 +903,23 @@ input[type='range'] {
   display: flex;
   flex-direction: column;
   gap: 26px;
+}
+.connect-link {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 360px;
+}
+.setup-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  line-height: 1.45;
+}
+.setup-list strong {
+  color: var(--light);
 }
 .connect-step {
   display: grid;

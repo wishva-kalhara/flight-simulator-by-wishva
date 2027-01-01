@@ -13,7 +13,11 @@ export interface ControlState {
   start: boolean;
 }
 
-export type InputSourceId = 'keyboard' | 'serial'; /* | 'ble' in v2 */
+/** keyboard, the ESP32 controller over USB ('serial'), or the same controller over Wi-Fi. */
+export type InputSourceId = 'keyboard' | 'serial' | 'wifi';
+
+/** True for the sources that are the tilt controller. */
+export const isTiltSource = (id: InputSourceId): id is 'serial' | 'wifi' => id !== 'keyboard';
 
 export type InputStatus = 'disconnected' | 'connecting' | 'connected' | 'error';
 

@@ -23,8 +23,14 @@ export interface WebSerialPort {
   open(options: { baudRate: number }): Promise<void>;
   close(): Promise<void>;
   getInfo(): WebSerialPortInfo;
+  /** A name to show for the port, when it is not a USB chip (the Wi-Fi link gives its address). */
+  readonly label?: string;
   setSignals?(signals: { dataTerminalReady?: boolean; requestToSend?: boolean }): Promise<void>;
 }
+/**
+ * Where the controller's lines come from: navigator.serial for USB, or the Wi-Fi link (wifi.ts),
+ * which offers the same shape so everything after the connection works the same way.
+ */
 export interface WebSerial extends EventTarget {
   requestPort(options?: object): Promise<WebSerialPort>;
   getPorts(): Promise<WebSerialPort[]>;
@@ -47,7 +53,7 @@ const LAST_PORT_KEY = 'omni-flight:serial-port:v1';
 export type Signal = 'waiting' | 'live' | 'lost';
 
 /** What the Connect screen and the HUD show about the controller. */
-export interface SerialInfo {
+export interface TiltInfo {
   status: InputStatus;
   /** Only meaningful while connected: waiting for the first packet, streaming, or gone quiet. */
   signal: Signal;
@@ -58,16 +64,20 @@ export interface SerialInfo {
   error: string | null;
 }
 
-export interface SerialOptions {
+export type LinkKind = 'serial' | 'wifi';
+
+export interface TiltOptions {
   mapping: () => TiltMapping & { invertPitch: boolean };
   /** The calibrated neutral pose, in degrees. */
   offsets: () => { roll: number; pitch: number };
-  /** Called whenever SerialInfo changes. */
-  onInfo?: (info: SerialInfo) => void;
+  /** Called whenever TiltInfo changes. */
+  onInfo?: (info: TiltInfo) => void;
   /** Called when the Start button is held for 1 s (recalibrate). */
   onHold?: () => void;
-  /** For tests; defaults to navigator.serial. */
+  /** The link to start with; defaults to navigator.serial. */
   serial?: WebSerial | null;
+  /** What that link is; defaults to 'serial' (USB). */
+  kind?: LinkKind;
   /** For tests; milliseconds. */
   now?: () => number;
 }
@@ -83,14 +93,14 @@ const describeError = (e: unknown): string => {
 };
 
 /**
- * The ESP32 tilt controller over USB (Web Serial, 115200 baud).
+ * The ESP32 tilt controller, over USB (Web Serial, 115200 baud) or Wi-Fi (a WebSocket, see wifi.ts).
  * Reads "$O,roll,pitch,buttons" lines and turns them into the same ControlState the keyboard gives.
  */
-export class SerialInput implements InputSource {
-  readonly id = 'serial' as const;
+export class TiltInput implements InputSource {
   status: InputStatus = 'disconnected';
 
-  private readonly serial: WebSerial | null;
+  private serial: WebSerial | null;
+  private kind: LinkKind;
   private readonly now: () => number;
   private port: WebSerialPort | null = null;
   private reader: ReadableStreamDefaultReader<Uint8Array> | null = null;
@@ -121,16 +131,40 @@ export class SerialInput implements InputSource {
   private pingTimer: ReturnType<typeof setTimeout> | null = null;
   private lastInfoKey = '';
 
-  constructor(private readonly options: SerialOptions) {
+  constructor(private readonly options: TiltOptions) {
     this.serial = options.serial === undefined ? webSerial() : options.serial;
+    this.kind = options.kind ?? 'serial';
     this.now = options.now ?? (() => performance.now());
     this.serial?.addEventListener('disconnect', this.onPortGone);
     this.serial?.addEventListener('connect', this.onPortPlugged);
   }
 
-  /** Web Serial works in Chrome and Edge on desktop only. */
+  get id(): LinkKind {
+    return this.kind;
+  }
+
+  /** USB needs Web Serial (Chrome and Edge on desktop); Wi-Fi works in any browser. */
   get supported(): boolean {
     return this.serial !== null;
+  }
+
+  /** Switches between USB and Wi-Fi. Closes the current connection first. */
+  async setLink(kind: LinkKind, link: WebSerial | null): Promise<void> {
+    if (kind === this.kind && link === this.serial) return;
+    this.serial?.removeEventListener('disconnect', this.onPortGone);
+    this.serial?.removeEventListener('connect', this.onPortPlugged);
+    const keepReconnecting = this.autoReconnect;
+    await this.close();
+    this.kind = kind;
+    this.serial = link;
+    this.error = null;
+    this.portName = null;
+    this.firmware = null;
+    this.autoReconnect = keepReconnecting;
+    this.serial?.addEventListener('disconnect', this.onPortGone);
+    this.serial?.addEventListener('connect', this.onPortPlugged);
+    this.lastInfoKey = '';
+    this.emit();
   }
 
   /** When true, plugging an approved controller back in reconnects it without a click. */
@@ -140,7 +174,11 @@ export class SerialInput implements InputSource {
   async connect(): Promise<void> {
     const serial = this.serial;
     if (!serial) {
-      this.fail('This browser has no Web Serial. Use Chrome or Edge on a computer.');
+      this.fail(
+        this.kind === 'wifi'
+          ? 'Wi-Fi is not available here.'
+          : 'This browser has no Web Serial. Use Chrome or Edge on a computer, or switch to Wi-Fi.',
+      );
       return;
     }
     await this.once(async () => {
@@ -196,13 +234,13 @@ export class SerialInput implements InputSource {
     void this.close();
   }
 
-  get info(): SerialInfo {
+  get info(): TiltInfo {
     return {
       status: this.status,
       signal: this.signal(this.now()),
       port: this.portName,
       firmware: this.firmware,
-      packetsPerSecond: this.rate,
+      packetsPerSecond: this.status === 'connected' ? this.rate : 0,
       error: this.error,
     };
   }
@@ -274,9 +312,9 @@ export class SerialInput implements InputSource {
       // Not every adapter supports it; the board still works.
     }
     const info = port.getInfo();
-    writeLastPort(info);
+    if (info.usbVendorId !== undefined) writeLastPort(info);
     this.port = port;
-    this.portName = usbChipName(info.usbVendorId, info.usbProductId);
+    this.portName = port.label ?? usbChipName(info.usbVendorId, info.usbProductId);
     this.firmware = null;
     this.lines.reset();
     this.startButton.reset();
@@ -312,7 +350,9 @@ export class SerialInput implements InputSource {
         if (this.reader === reader) this.reader = null;
       }
     }
-    if (gen === this.generation && this.port === port) this.lost('The controller stopped responding.');
+    if (gen === this.generation && this.port === port) {
+      this.lost(this.kind === 'wifi' ? 'The Wi-Fi link to the controller dropped.' : 'The controller stopped responding.');
+    }
   }
 
   private async close(): Promise<void> {

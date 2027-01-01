@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { InputSourceId } from '@/input/types';
+import { servedByController } from '@/input/wifi';
 
 export type Quality = 'low' | 'medium' | 'high';
 
@@ -19,7 +20,8 @@ export interface Settings {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
-  inputSource: 'keyboard',
+  // On the page the controller serves, the player came to fly with it: no setup step.
+  inputSource: servedByController() ? 'wifi' : 'keyboard',
   sensitivity: 1,
   deadZone: 3,
   maxTilt: 35,
@@ -41,6 +43,14 @@ export const useSettings = create<SettingsStore>()(
       set: (patch) => set(patch),
       reset: () => set(DEFAULT_SETTINGS),
     }),
-    { name: 'omni-flight:settings:v1' },
+    // merge keeps new settings at their defaults for players who saved settings before they existed,
+    // and drops wifiHost, which firmware 0.2 used before the controller had its own hotspot.
+    {
+      name: 'omni-flight:settings:v1',
+      merge: (saved, current) => {
+        const { wifiHost: _old, ...rest } = (saved ?? {}) as Partial<Settings> & { wifiHost?: string };
+        return { ...current, ...rest };
+      },
+    },
   ),
 );

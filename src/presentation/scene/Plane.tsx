@@ -17,6 +17,8 @@ export function Plane() {
   useFrame((_, dt) => {
     const g = group.current;
     if (!g) return;
+    // After a ground crash the plane is gone: the explosion takes its place.
+    g.visible = runtime.crash === null;
     const p = runtime.session.plane;
     g.position.set(p.position.x, p.position.y, p.position.z);
     // Yaw, then pitch, then roll (see src/game/math.ts for the heading convention).
