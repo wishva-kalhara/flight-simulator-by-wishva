@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Omni Flight — In-game HUD</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#FFC94D}a:hover{color:#FFE08A}
+@keyframes pop{from{transform:translateY(8px) scale(0.9)}to{transform:translateY(0) scale(1)}}
+.pop{animation:pop 0.5s ease-out}
+@media (prefers-reduced-motion: reduce){.pop{animation:none}}
+</style>
+</helmet>
+<div style="width: 1280px; height: 720px; position: relative; overflow: hidden; font-family: Inter, system-ui, sans-serif; color: #FFFFFF; background: #9FD3F2">
+<img src="/_blob/540071d5cdd21b769b55fb42fc8c98a1" alt="Plane flying toward a glowing ring over low-poly hills" style="position: absolute; inset: 0; width: 1280px; height: 720px; object-fit: cover">
+
+<div style="position: absolute; left: 32px; top: 28px; display: flex; flex-direction: column; gap: 8px; padding: 14px 20px; border-radius: 16px; background: rgba(10, 20, 34, 0.74)">
+<span style="font-size: 12px; font-weight: 600; letter-spacing: 0.14em; color: #C9D4E2">SCORE</span>
+<span style="font-family: 'Space Grotesk', sans-serif; font-size: 44px; line-height: 1; font-weight: 700">3,450</span>
+<div style="display: flex; align-items: center; gap: 10px">
+<span style="padding: 3px 10px; border-radius: 8px; background: #FFB627; color: #1A1300; font-family: 'Space Grotesk', sans-serif; font-size: 18px; font-weight: 700">×3</span>
+<span style="font-size: 14px; color: #E3EAF3">Streak 7 · 2 to ×4</span>
+</div>
+</div>
+
+<div style="position: absolute; right: 32px; top: 28px; display: flex; align-items: center; gap: 12px">
+<div aria-label="Misses: 1 of 3" style="display: flex; align-items: center; gap: 6px; height: 44px; padding: 0 14px; border-radius: 12px; background: rgba(10, 20, 34, 0.74)">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FF6B6B" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M8.5 8.5l7 7M15.5 8.5l-7 7"></path></svg>
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.7)" stroke-width="2.5" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle></svg>
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.7)" stroke-width="2.5" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle></svg>
+</div>
+<button type="button" onClick="{{toggleLink}}" style="display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 14px; border: 0; border-radius: 12px; background: rgba(10, 20, 34, 0.74); color: #FFFFFF; font-family: Inter, sans-serif; font-size: 14px; font-weight: 600; cursor: pointer"><span style="width: 10px; height: 10px; border-radius: 50%; background: {{linkDot}}"></span>{{linkText}}</button>
+<a href="Pause.dc.html" aria-label="Pause (Esc)" style="display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 12px; background: rgba(10, 20, 34, 0.74); color: #FFFFFF"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"></rect><rect x="14" y="5" width="4" height="14" rx="1"></rect></svg></a>
+</div>
+
+<sc-if value="{{lost}}" hint-placeholder-val="{{ false }}">
+<div role="alert" style="position: absolute; left: 50%; top: 28px; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 18px; border-radius: 12px; background: #FF6B6B; color: #2A0606; font-size: 15px; font-weight: 700">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4l9 16H3z M12 10v4 M12 17v.5"></path></svg>
+Controller lost — game paused. Reconnect or press K for keyboard.
+</div>
+</sc-if>
+
+<div style="position: absolute; left: 600px; top: 140px; width: 80px; display: flex; flex-direction: column; align-items: center; gap: 2px; font-family: 'Space Grotesk', sans-serif; font-size: 14px; font-weight: 700; color: #1A1300">
+<span style="padding: 3px 8px; border-radius: 6px; background: #FFC94D">180 m</span>
+<svg width="18" height="12" viewBox="0 0 18 12" aria-hidden="true"><path d="M1 1l8 9 8-9" fill="none" stroke="#FFC94D" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+</div>
+
+<div class="pop" style="position: absolute; left: 380px; top: 236px; display: flex; flex-direction: column; align-items: flex-start; gap: 0; font-family: 'Space Grotesk', sans-serif; font-weight: 700; text-shadow: 0 2px 10px rgba(10, 20, 34, 0.55)">
+<span style="font-size: 34px; color: #FFFFFF">+150</span>
+<span style="font-size: 16px; letter-spacing: 0.14em; color: #FFF1C2">PERFECT</span>
+</div>
+
+<div style="position: absolute; left: 32px; bottom: 28px; display: flex; align-items: baseline; gap: 8px; padding: 14px 20px; border-radius: 16px; background: rgba(10, 20, 34, 0.74)">
+<span style="font-family: 'Space Grotesk', sans-serif; font-size: 40px; line-height: 1; font-weight: 700">142</span>
+<span style="font-size: 15px; color: #C9D4E2">km/h · ×1.14 pace</span>
+</div>
+
+<div style="position: absolute; right: 32px; bottom: 28px; width: 300px; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; padding: 14px 20px; border-radius: 16px; background: rgba(10, 20, 34, 0.74)">
+<div style="display: flex; align-items: center; justify-content: space-between">
+<span style="font-size: 12px; font-weight: 600; letter-spacing: 0.14em; color: #C9D4E2">BOOST</span>
+<span style="font-size: 13px; font-weight: 600; padding: 2px 8px; border-radius: 6px; background: rgba(255, 255, 255, 0.14)">Space · ready</span>
+</div>
+<div style="height: 10px; border-radius: 5px; background: rgba(255, 255, 255, 0.16)"><div style="width: 100%; height: 10px; border-radius: 5px; background: #FF9A3C"></div></div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":720}}'>
+class Component extends DCLogic {
+constructor(props) {
+super(props);
+this.state = { lost: false };
+}
+renderVals() {
+const lost = this.state.lost;
+return {
+lost: lost,
+linkDot: lost ? '#FF6B6B' : '#5ED3F3',
+linkText: lost ? 'Controller lost' : 'Controller',
+toggleLink: () => this.setState({ lost: !lost })
+};
+}
+}
+</script>
+</body>
+</html>

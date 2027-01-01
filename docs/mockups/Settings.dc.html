@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Omni Flight — Settings</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#FFC94D}a:hover{color:#FFE08A}
+input[type=range]{accent-color:#FFB627}
+</style>
+</helmet>
+<div style="width: 1280px; height: 720px; position: relative; overflow: hidden; font-family: Inter, system-ui, sans-serif; color: #FFFFFF; background: #0A1422">
+<img src="/_blob/540071d5cdd21b769b55fb42fc8c98a1" alt="" style="position: absolute; inset: 0; width: 1280px; height: 720px; object-fit: cover; opacity: 0.18">
+
+<div style="position: absolute; inset: 0; box-sizing: border-box; padding: 40px 48px; display: flex; flex-direction: column; gap: 24px">
+<div style="display: flex; align-items: center; gap: 16px; height: 48px">
+<a href="Main.dc.html" aria-label="Back" style="display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 12px; background: rgba(255, 255, 255, 0.08); color: #FFFFFF"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a>
+<h1 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 32px; font-weight: 700">Settings</h1>
+<span style="margin-left: auto; font-size: 14px; color: #AEBBCC">Saved on this device</span>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px">
+<section style="display: flex; flex-direction: column; gap: 20px; padding: 24px; border-radius: 20px; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.12)">
+<h2 style="margin: 0; font-size: 13px; font-weight: 600; letter-spacing: 0.14em; color: #AEBBCC">CONTROLS</h2>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<span id="src-label" style="font-size: 15px; font-weight: 600">Input source</span>
+<div role="group" aria-labelledby="src-label" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding: 4px; border-radius: 12px; background: rgba(0, 0, 0, 0.3)">
+<sc-for list="{{sources}}" as="s" hint-placeholder-count="3">
+<button type="button" onClick="{{s.pick}}" disabled="{{s.disabled}}" aria-pressed="{{s.on}}" style="height: 44px; border: 0; border-radius: 9px; background: {{s.bg}}; color: {{s.fg}}; font-family: Inter, sans-serif; font-size: 14px; font-weight: 600; cursor: pointer">{{s.label}}</button>
+</sc-for>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<label for="sens" style="display: flex; justify-content: space-between; font-size: 15px; font-weight: 600">Sensitivity<span style="font-weight: 500; color: #FFC94D">1.0×</span></label>
+<input id="sens" type="range" min="0.5" max="2" step="0.1" value="1" style="width: 100%; margin: 0">
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<label for="dz" style="display: flex; justify-content: space-between; font-size: 15px; font-weight: 600">Dead zone<span style="font-weight: 500; color: #FFC94D">3°</span></label>
+<input id="dz" type="range" min="0" max="10" step="1" value="3" style="width: 100%; margin: 0">
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<label for="tilt" style="display: flex; justify-content: space-between; font-size: 15px; font-weight: 600">Max tilt (full input)<span style="font-weight: 500; color: #FFC94D">35°</span></label>
+<input id="tilt" type="range" min="15" max="60" step="1" value="35" style="width: 100%; margin: 0">
+</div>
+<label for="inv" style="display: flex; align-items: center; justify-content: space-between; min-height: 44px; font-size: 15px; font-weight: 600; cursor: pointer">Invert pitch<input id="inv" type="checkbox" style="width: 22px; height: 22px; accent-color: #FFB627; margin: 0"></label>
+</section>
+
+<div style="display: flex; flex-direction: column; gap: 24px">
+<section style="display: flex; flex-direction: column; gap: 20px; padding: 24px; border-radius: 20px; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.12)">
+<h2 style="margin: 0; font-size: 13px; font-weight: 600; letter-spacing: 0.14em; color: #AEBBCC">GRAPHICS &amp; SOUND</h2>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<span id="q-label" style="font-size: 15px; font-weight: 600">Graphics quality</span>
+<div role="group" aria-labelledby="q-label" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding: 4px; border-radius: 12px; background: rgba(0, 0, 0, 0.3)">
+<sc-for list="{{qualities}}" as="q" hint-placeholder-count="3">
+<button type="button" onClick="{{q.pick}}" aria-pressed="{{q.on}}" style="height: 44px; border: 0; border-radius: 9px; background: {{q.bg}}; color: {{q.fg}}; font-family: Inter, sans-serif; font-size: 14px; font-weight: 600; cursor: pointer">{{q.label}}</button>
+</sc-for>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<label for="vol" style="display: flex; justify-content: space-between; font-size: 15px; font-weight: 600">Volume<span style="font-weight: 500; color: #FFC94D">70%</span></label>
+<input id="vol" type="range" min="0" max="100" step="5" value="70" style="width: 100%; margin: 0">
+</div>
+</section>
+
+<section style="display: flex; flex-direction: column; gap: 12px; padding: 24px; border-radius: 20px; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.12)">
+<h2 style="margin: 0; font-size: 13px; font-weight: 600; letter-spacing: 0.14em; color: #AEBBCC">KEYBOARD</h2>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 24px; font-size: 14px; color: #E3EAF3">
+<span><b style="color: #FFFFFF">A / D</b> or ← / → bank</span>
+<span><b style="color: #FFFFFF">W / S</b> or ↑ / ↓ pitch</span>
+<span><b style="color: #FFFFFF">Space</b> boost</span>
+<span><b style="color: #FFFFFF">Enter</b> start</span>
+<span><b style="color: #FFFFFF">C</b> recalibrate</span>
+<span><b style="color: #FFFFFF">Esc / P</b> pause</span>
+</div>
+</section>
+</div>
+</div>
+
+<div style="display: flex; justify-content: flex-end; gap: 12px">
+<button type="button" style="height: 48px; padding: 0 22px; border-radius: 12px; background: transparent; border: 1px solid rgba(255, 255, 255, 0.24); color: #FFFFFF; font-family: Inter, sans-serif; font-size: 15px; font-weight: 600; cursor: pointer">Reset to defaults</button>
+<a href="Main.dc.html" style="display: flex; align-items: center; height: 48px; padding: 0 26px; border-radius: 12px; background: #FFB627; color: #1A1300; font-family: 'Space Grotesk', sans-serif; font-size: 17px; font-weight: 700; text-decoration: none">Done</a>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":720}}'>
+class Component extends DCLogic {
+constructor(props) {
+super(props);
+this.state = { source: 'keyboard', quality: 'medium' };
+}
+renderVals() {
+const on = { bg: '#FFB627', fg: '#1A1300' };
+const off = { bg: 'transparent', fg: '#E3EAF3' };
+const srcs = [
+{ id: 'keyboard', label: 'Keyboard' },
+{ id: 'serial', label: 'USB controller' },
+{ id: 'ble', label: 'Bluetooth (v2)', disabled: true }
+];
+const qs = [
+{ id: 'low', label: 'Low' },
+{ id: 'medium', label: 'Medium' },
+{ id: 'high', label: 'High' }
+];
+return {
+sources: srcs.map((s) => {
+const sel = s.id === this.state.source;
+const look = sel ? on : off;
+return { label: s.label, on: sel, disabled: !!s.disabled, bg: look.bg, fg: s.disabled ? '#8896A8' : look.fg, pick: () => { if (!s.disabled) this.setState({ source: s.id }); } };
+}),
+qualities: qs.map((q) => {
+const sel = q.id === this.state.quality;
+const look = sel ? on : off;
+return { label: q.label, on: sel, bg: look.bg, fg: look.fg, pick: () => this.setState({ quality: q.id }) };
+})
+};
+}
+}
+</script>
+</body>
+</html>

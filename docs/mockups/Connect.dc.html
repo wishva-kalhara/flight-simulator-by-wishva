@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Omni Flight — Connect controller</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#5ED3F3}a:hover{color:#9BE6F8}
+</style>
+</helmet>
+<div style="width: 1280px; height: 720px; position: relative; overflow: hidden; font-family: Inter, system-ui, sans-serif; color: #FFFFFF; background: #0A1422">
+<img src="/_blob/540071d5cdd21b769b55fb42fc8c98a1" alt="" style="position: absolute; inset: 0; width: 1280px; height: 720px; object-fit: cover; opacity: 0.22">
+
+<div style="position: absolute; inset: 0; box-sizing: border-box; padding: 40px 48px; display: flex; flex-direction: column; gap: 24px">
+<div style="display: flex; align-items: center; gap: 16px; height: 48px">
+<a href="Main.dc.html" aria-label="Back to title" style="display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 12px; background: rgba(255, 255, 255, 0.08); color: #FFFFFF"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a>
+<h1 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 32px; font-weight: 700">Connect your controller</h1>
+<span style="padding: 4px 10px; border-radius: 999px; background: rgba(94, 211, 243, 0.16); color: #8FE2F7; font-size: 13px; font-weight: 600">Phase 2 · ESP32 + MPU6050</span>
+</div>
+
+<div style="flex: 1; display: grid; grid-template-columns: 540px minmax(0, 1fr); gap: 24px; min-height: 0">
+<div style="display: flex; flex-direction: column; gap: 14px">
+
+<div style="display: flex; gap: 16px; padding: 14px 20px; border-radius: 16px; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.12)">
+<span style="flex: none; display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 50%; background: #3DDC84; color: #062712"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></span>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 16px; font-weight: 600">Plug the ESP32 into this computer</span>
+<span style="font-size: 14px; line-height: 1.45; color: #B8C4D4">Use a USB data cable. Charge-only cables will not show a port.</span>
+</div>
+</div>
+
+<div style="display: flex; gap: 16px; padding: 14px 20px; border-radius: 16px; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.12)">
+<span style="flex: none; display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 50%; background: {{connectBadgeBg}}; color: {{connectBadgeFg}}; font-weight: 700; font-size: 15px">2</span>
+<div style="flex: 1; display: flex; flex-direction: column; gap: 10px">
+<span style="font-size: 16px; font-weight: 600">Choose the serial port</span>
+<div style="display: flex; align-items: center; gap: 14px">
+<button type="button" onClick="{{toggleConnect}}" style="height: 44px; padding: 0 20px; border: 0; border-radius: 12px; background: #5ED3F3; color: #04202A; font-family: Inter, sans-serif; font-size: 15px; font-weight: 700; cursor: pointer">{{connectLabel}}</button>
+<span style="display: flex; align-items: center; gap: 8px; font-size: 14px; color: #E3EAF3"><span style="width: 10px; height: 10px; border-radius: 50%; background: {{statusDot}}"></span>{{statusText}}</span>
+</div>
+<span style="font-size: 13px; color: #AEBBCC">Works in Chrome and Edge (Web Serial). 115200 baud.</span>
+</div>
+</div>
+
+<div style="display: flex; gap: 16px; padding: 14px 20px; border-radius: 16px; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.12)">
+<span style="flex: none; display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 50%; background: {{calBadgeBg}}; color: {{calBadgeFg}}; font-weight: 700; font-size: 15px">3</span>
+<div style="flex: 1; display: flex; flex-direction: column; gap: 10px">
+<span style="font-size: 16px; font-weight: 600">Hold it level, then calibrate</span>
+<div style="display: flex; align-items: center; gap: 14px">
+<button type="button" onClick="{{calibrate}}" style="height: 44px; padding: 0 20px; border-radius: 12px; background: transparent; border: 1.5px solid #5ED3F3; color: #FFFFFF; font-family: Inter, sans-serif; font-size: 15px; font-weight: 600; cursor: pointer">Calibrate <span style="color: #AEBBCC">(C)</span></button>
+<span style="font-size: 14px; color: #E3EAF3">{{calText}}</span>
+</div>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 10px; padding: 14px 20px; border-radius: 16px; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.12)">
+<span style="font-size: 16px; font-weight: 600">Button test <span style="font-weight: 400; font-size: 14px; color: #B8C4D4">· press each one</span></span>
+<div style="display: flex; gap: 10px">
+<span style="display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px; border-radius: 10px; background: #3DDC84; color: #062712; font-size: 14px; font-weight: 700"><span style="width: 8px; height: 8px; border-radius: 50%; background: #062712"></span>Start · GPIO18</span>
+<span style="display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px; border-radius: 10px; background: rgba(255, 255, 255, 0.08); color: #E3EAF3; font-size: 14px; font-weight: 600"><span style="width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid #AEBBCC"></span>Boost · GPIO19</span>
+<span style="display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px; border-radius: 10px; background: rgba(255, 255, 255, 0.08); color: #E3EAF3; font-size: 14px; font-weight: 600"><span style="width: 8px; height: 8px; border-radius: 50%; background: #FFB627"></span>LED on</span>
+</div>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 16px; padding: 24px; border-radius: 20px; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.12)">
+<div style="display: flex; align-items: center; justify-content: space-between">
+<span style="font-size: 13px; font-weight: 600; letter-spacing: 0.12em; color: #AEBBCC">LIVE TILT PREVIEW</span>
+<span style="font-size: 13px; color: #8FE2F7">60 packets/s</span>
+</div>
+<div style="flex: 1; position: relative; border-radius: 14px; overflow: hidden; background: #4C9FDB">
+<div style="position: absolute; left: -20%; right: -20%; top: 56%; bottom: -60%; background: #5A995B; transform: rotate(-18deg); transform-origin: 50% 0"></div>
+<svg width="300" height="110" viewBox="-160 -60 320 120" role="img" aria-label="Plane banked 18 degrees left" style="position: absolute; left: 50%; top: 50%; margin: -55px 0 0 -150px; transform: rotate(-18deg)"><polygon points="-150,4 -20,-8 -20,6 -144,14" fill="#F4F6F9"></polygon><polygon points="150,4 20,-8 20,6 144,14" fill="#F4F6F9"></polygon><polygon points="-55,-22 -6,-28 -6,-18 -52,-14" fill="#E9EEF3"></polygon><polygon points="55,-22 6,-28 6,-18 52,-14" fill="#E9EEF3"></polygon><polygon points="-16,-22 16,-22 24,-6 24,8 16,22 -16,22 -24,8 -24,-6" fill="#DCE3EA"></polygon><polygon points="-4,-22 4,-22 2,-58 -6,-55" fill="#FFFFFF"></polygon><circle cx="0" cy="2" r="7" fill="#2A3340"></circle></svg>
+<div style="position: absolute; left: 50%; top: 50%; width: 2px; height: 2px; box-shadow: 0 0 0 6px rgba(255, 182, 39, 0.9); border-radius: 50%"></div>
+</div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+<div style="display: flex; flex-direction: column; gap: 6px; padding: 14px 16px; border-radius: 12px; background: rgba(0, 0, 0, 0.25)">
+<span style="font-size: 13px; color: #AEBBCC">Roll (bank)</span>
+<span style="font-family: 'Space Grotesk', sans-serif; font-size: 28px; font-weight: 700">−18.4°</span>
+<div style="position: relative; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.14)"><div style="position: absolute; right: 50%; width: 26%; height: 6px; border-radius: 3px; background: #5ED3F3"></div></div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px; padding: 14px 16px; border-radius: 12px; background: rgba(0, 0, 0, 0.25)">
+<span style="font-size: 13px; color: #AEBBCC">Pitch</span>
+<span style="font-family: 'Space Grotesk', sans-serif; font-size: 28px; font-weight: 700">+6.2°</span>
+<div style="position: relative; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.14)"><div style="position: absolute; left: 50%; width: 9%; height: 6px; border-radius: 3px; background: #5ED3F3"></div></div>
+</div>
+</div>
+</div>
+</div>
+
+<div style="display: flex; align-items: center; justify-content: flex-end; gap: 16px; height: 52px">
+<a href="Main.dc.html" style="font-size: 15px; font-weight: 600">Use keyboard instead</a>
+<a href="HUD.dc.html" style="display: flex; align-items: center; height: 52px; padding: 0 28px; border-radius: 14px; background: #FFB627; color: #1A1300; font-family: 'Space Grotesk', sans-serif; font-size: 18px; font-weight: 700; text-decoration: none">Fly with controller</a>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":720}}'>
+class Component extends DCLogic {
+constructor(props) {
+super(props);
+this.state = { connected: true, calibrated: false };
+}
+renderVals() {
+const c = this.state.connected;
+const k = this.state.calibrated;
+return {
+connectLabel: c ? 'Disconnect' : 'Connect',
+statusDot: c ? '#3DDC84' : '#FF6B6B',
+statusText: c ? 'Connected · CP2102 on COM4 · fw 0.1.0' : 'Not connected',
+connectBadgeBg: c ? '#3DDC84' : 'rgba(255,255,255,0.14)',
+connectBadgeFg: c ? '#062712' : '#FFFFFF',
+calBadgeBg: k ? '#3DDC84' : 'rgba(255,255,255,0.14)',
+calBadgeFg: k ? '#062712' : '#FFFFFF',
+calText: k ? 'Neutral pose saved' : 'Keep still for 1 second',
+toggleConnect: () => this.setState({ connected: !c, calibrated: false }),
+calibrate: () => this.setState({ calibrated: true })
+};
+}
+}
+</script>
+</body>
+</html>
