@@ -1,11 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 880" width="1120" height="880" font-family="Inter, Segoe UI, Arial, sans-serif">
-  <title>Flight Simulator by Wishva controller schematic (Phase 2): ESP32 DevKit V1, GY-521 MPU6050, two buttons, status LED</title>
-  <rect width="1120" height="880" fill="#FFFFFF"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 860" width="1120" height="860" font-family="Inter, Segoe UI, Arial, sans-serif">
+  <title>Flight Simulator by Wishva controller schematic (Phase 2, firmware 0.4.0): ESP32 DevKit V1 and a GY-521 MPU6050, four wires, the board's own LED, Wi-Fi hotspot to the player's device</title>
+  <rect width="1120" height="860" fill="#FFFFFF"/>
 
   <!-- Title -->
-  <text x="80" y="58" font-size="26" font-weight="700" fill="#111">Flight Simulator by Wishva — controller schematic (Phase 2)</text>
-  <text x="80" y="86" font-size="14" fill="#555">ESP32 DevKit V1 + GY-521 (MPU6050) over I²C · 2 push buttons · status LED · USB to PC.</text>
-  <text x="80" y="106" font-size="14" fill="#555">Pins are drawn in a logical order, not board order: match them by the labels printed on your board.</text>
+  <text x="80" y="58" font-size="26" font-weight="700" fill="#111">Flight Simulator by Wishva — controller schematic (Phase 2 · firmware 0.4.0)</text>
+  <text x="80" y="86" font-size="14" fill="#555">Two parts only: ESP32 DevKit V1 + GY-521 (MPU6050), joined by 4 wires over I²C · no buttons, no extra LED · Wi-Fi hotspot to the player's device · USB for power.</text>
+  <text x="80" y="106" font-size="14" fill="#555">Pins are drawn in a logical order, not board order: match them by the labels printed on your boards.</text>
 
   <!-- ===== GY-521 module ===== -->
   <rect x="80" y="170" width="160" height="250" rx="8" fill="#F4F7FB" stroke="#222" stroke-width="2"/>
@@ -24,24 +24,81 @@
   </g>
 
   <!-- ===== ESP32 DevKit ===== -->
-  <rect x="460" y="150" width="240" height="470" rx="10" fill="#F4F7FB" stroke="#222" stroke-width="2"/>
-  <text x="580" y="318" font-size="18" font-weight="700" fill="#111" text-anchor="middle">ESP32 DevKit V1</text>
-  <text x="580" y="338" font-size="12" fill="#555" text-anchor="middle">ESP-WROOM-32 · 3.3 V logic</text>
+  <rect x="460" y="150" width="240" height="420" rx="10" fill="#F4F7FB" stroke="#222" stroke-width="2"/>
+  <text x="580" y="330" font-size="18" font-weight="700" fill="#111" text-anchor="middle">ESP32 DevKit V1</text>
+  <text x="580" y="350" font-size="12" fill="#555" text-anchor="middle">ESP-WROOM-32 · 3.3 V logic</text>
   <g font-size="12" fill="#111">
     <text x="470" y="204">3V3</text>
     <text x="470" y="232">GND</text>
     <text x="470" y="260">GPIO22 (SCL)</text>
     <text x="470" y="288">GPIO21 (SDA)</text>
   </g>
-  <g font-size="12" fill="#111" text-anchor="end">
-    <text x="690" y="384">GPIO18</text>
-    <text x="690" y="464">GPIO19</text>
-    <text x="690" y="544">GPIO23</text>
-    <text x="690" y="604">GND</text>
+  <!-- Built-in Wi-Fi antenna (PCB trace on the ESP-WROOM-32) -->
+  <polyline points="628,176 628,164 640,164 640,176 652,176 652,164 664,164 664,176 676,176 676,164 688,164" fill="none" stroke="#C2410C" stroke-width="2" stroke-linejoin="round"/>
+  <text x="658" y="194" font-size="10.5" fill="#C2410C" text-anchor="middle">built-in Wi-Fi</text>
+
+  <!-- On-board status LED: GPIO2, already on the board -->
+  <rect x="478" y="400" width="204" height="120" rx="6" fill="#FFFFFF" stroke="#7B2CBF" stroke-width="1.6" stroke-dasharray="5 4"/>
+  <text x="490" y="418" font-size="11" font-weight="600" fill="#7B2CBF">On the board already (no wiring)</text>
+  <text x="490" y="446" font-size="12" fill="#111">GPIO2</text>
+  <g stroke="#7B2CBF" stroke-width="2.2" fill="none" stroke-linecap="round">
+    <line x1="530" y1="442" x2="552" y2="442"/>
+    <line x1="586" y1="442" x2="610" y2="442"/>
+    <line x1="630" y1="442" x2="652" y2="442"/>
+    <line x1="652" y1="442" x2="652" y2="470"/>
   </g>
+  <rect x="552" y="435" width="34" height="14" rx="2" fill="#FFFFFF" stroke="#222" stroke-width="1.6"/>
+  <polygon points="610,432 610,452 628,442" fill="#DCEBFF" stroke="#222" stroke-width="1.6" stroke-linejoin="round"/>
+  <line x1="629" y1="432" x2="629" y2="452" stroke="#222" stroke-width="2"/>
+  <g stroke="#222" stroke-width="1.3" fill="none" stroke-linecap="round">
+    <line x1="632" y1="434" x2="640" y2="426"/><polyline points="635,426 640,426 640,431"/>
+  </g>
+  <g stroke="#222" stroke-width="2" stroke-linecap="round">
+    <line x1="642" y1="470" x2="662" y2="470"/>
+    <line x1="646" y1="476" x2="658" y2="476"/>
+    <line x1="650" y1="482" x2="654" y2="482"/>
+  </g>
+  <text x="569" y="466" font-size="10.5" fill="#555" text-anchor="middle">resistor</text>
+  <text x="619" y="466" font-size="10.5" fill="#555" text-anchor="middle">blue LED</text>
+  <text x="490" y="500" font-size="11" fill="#555">Status light (the red LED is power)</text>
+
+  <!-- ===== Wi-Fi link to the player's device ===== -->
+  <g fill="none" stroke="#C2410C" stroke-width="2.2" stroke-linecap="round">
+    <path d="M712,152 a16,16 0 0 1 0,24"/>
+    <path d="M722,144 a28,28 0 0 1 0,40"/>
+    <path d="M732,136 a40,40 0 0 1 0,56"/>
+  </g>
+  <line x1="742" y1="164" x2="800" y2="164" stroke="#C2410C" stroke-width="2.2" stroke-dasharray="6 5"/>
+  <text x="771" y="212" font-size="10.5" fill="#C2410C" text-anchor="middle">2.4 GHz</text>
+  <text x="771" y="226" font-size="10.5" fill="#C2410C" text-anchor="middle">channel 6</text>
+  <rect x="800" y="132" width="270" height="168" rx="10" fill="#FFF4EC" stroke="#222" stroke-width="2"/>
+  <text x="816" y="158" font-size="15" font-weight="700" fill="#111">Laptop · tablet · phone</text>
+  <g font-size="12" fill="#333">
+    <text x="816" y="182">1. Join the hotspot</text>
+    <text x="832" y="198" font-weight="600" fill="#111">“Flight Controller XXXX” (open)</text>
+    <text x="816" y="220">2. The game opens by itself, served</text>
+    <text x="832" y="236">by the board at http://192.168.4.1</text>
+    <text x="816" y="258">3. Tilt to fly: WebSocket on port 81,</text>
+    <text x="832" y="274">$O,roll,pitch at 60 Hz</text>
+  </g>
+  <text x="816" y="292" font-size="10.5" fill="#777">XXXX = last 4 characters of the board's MAC</text>
+
+  <!-- ===== Controls are on screen ===== -->
+  <rect x="800" y="330" width="270" height="190" rx="10" fill="#EEF9F6" stroke="#222" stroke-width="2"/>
+  <text x="816" y="356" font-size="15" font-weight="700" fill="#111">No buttons: controls on screen</text>
+  <g font-size="12" fill="#333">
+    <text x="816" y="382"><tspan font-weight="600" fill="#111">Tilt</tspan> the controller: bank and pitch</text>
+    <text x="816" y="406"><tspan font-weight="600" fill="#111">Play</tspan> · <tspan font-weight="600" fill="#111">Resume</tspan> · <tspan font-weight="600" fill="#111">Play again</tspan>: tap on</text>
+    <text x="832" y="422">the screen, or Enter on a keyboard</text>
+    <text x="816" y="446"><tspan font-weight="600" fill="#111">Recalibrate</tspan> (this pose is level):</text>
+    <text x="832" y="462">Pause › Recalibrate controller, or C</text>
+    <text x="816" y="486"><tspan font-weight="600" fill="#111">Speed</tspan> rises by itself with each ring</text>
+  </g>
+  <text x="816" y="508" font-size="10.5" fill="#777">Buttons can be added later on free GPIOs.</text>
+
   <!-- USB connector -->
-  <rect x="550" y="620" width="60" height="22" rx="3" fill="#DDE3EA" stroke="#222" stroke-width="2"/>
-  <text x="580" y="636" font-size="11" font-weight="600" fill="#111" text-anchor="middle">USB</text>
+  <rect x="550" y="570" width="60" height="22" rx="3" fill="#DDE3EA" stroke="#222" stroke-width="2"/>
+  <text x="580" y="586" font-size="11" font-weight="600" fill="#111" text-anchor="middle">USB</text>
 
   <!-- ===== Wires: GY-521 to ESP32 ===== -->
   <g stroke-width="2.5" fill="none" stroke-linecap="round">
@@ -49,128 +106,71 @@
     <line x1="240" y1="228" x2="460" y2="228" stroke="#222"/>
     <line x1="240" y1="256" x2="460" y2="256" stroke="#E89F00"/>
     <line x1="240" y1="284" x2="460" y2="284" stroke="#1F77B4"/>
-    <!-- AD0 tied to GND -->
-    <polyline points="240,368 330,368 330,228" stroke="#222"/>
   </g>
-  <circle cx="330" cy="228" r="4.5" fill="#222"/>
   <g font-size="12" font-weight="600">
     <text x="350" y="194" fill="#D7263D">3V3</text>
     <text x="350" y="222" fill="#222">GND</text>
     <text x="350" y="250" fill="#E89F00">SCL</text>
     <text x="350" y="278" fill="#1F77B4">SDA</text>
-    <text x="340" y="362" fill="#222">AD0 → GND = 0x68</text>
   </g>
-  <!-- Not connected: XDA, XCL, INT -->
+  <!-- Not connected: XDA, XCL, AD0, INT -->
   <g stroke="#888" stroke-width="2" stroke-linecap="round">
     <line x1="240" y1="312" x2="270" y2="312"/>
     <line x1="264" y1="306" x2="276" y2="318"/><line x1="276" y1="306" x2="264" y2="318"/>
     <line x1="240" y1="340" x2="270" y2="340"/>
     <line x1="264" y1="334" x2="276" y2="346"/><line x1="276" y1="334" x2="264" y2="346"/>
+    <line x1="240" y1="368" x2="270" y2="368"/>
+    <line x1="264" y1="362" x2="276" y2="374"/><line x1="276" y1="362" x2="264" y2="374"/>
     <line x1="240" y1="396" x2="270" y2="396"/>
     <line x1="264" y1="390" x2="276" y2="402"/><line x1="276" y1="390" x2="264" y2="402"/>
   </g>
-  <text x="80" y="442" font-size="11" fill="#888">× XDA, XCL, INT: not connected</text>
+  <text x="290" y="372" font-size="11" fill="#888">AD0 open = 0x68</text>
+  <text x="80" y="442" font-size="11" fill="#888">× XDA, XCL, AD0, INT: not connected</text>
 
-  <!-- ===== Start button (GPIO18) ===== -->
-  <g stroke="#2A9D8F" stroke-width="2.5" fill="none" stroke-linecap="round">
-    <line x1="700" y1="380" x2="817" y2="380"/>
-    <line x1="883" y1="380" x2="1000" y2="380"/>
-  </g>
-  <g stroke="#222" stroke-width="2" fill="#FFFFFF">
-    <circle cx="820" cy="380" r="3.5"/>
-    <circle cx="880" cy="380" r="3.5"/>
-    <line x1="812" y1="366" x2="888" y2="366"/>
-    <line x1="850" y1="366" x2="850" y2="352"/>
-    <line x1="840" y1="352" x2="860" y2="352"/>
-  </g>
-  <text x="850" y="406" font-size="12" font-weight="600" fill="#111" text-anchor="middle">SW1 · Start</text>
-  <text x="730" y="372" font-size="11" fill="#2A9D8F">INPUT_PULLUP</text>
-
-  <!-- ===== Boost button (GPIO19) ===== -->
-  <g stroke="#2A9D8F" stroke-width="2.5" fill="none" stroke-linecap="round">
-    <line x1="700" y1="460" x2="817" y2="460"/>
-    <line x1="883" y1="460" x2="1000" y2="460"/>
-  </g>
-  <g stroke="#222" stroke-width="2" fill="#FFFFFF">
-    <circle cx="820" cy="460" r="3.5"/>
-    <circle cx="880" cy="460" r="3.5"/>
-    <line x1="812" y1="446" x2="888" y2="446"/>
-    <line x1="850" y1="446" x2="850" y2="432"/>
-    <line x1="840" y1="432" x2="860" y2="432"/>
-  </g>
-  <text x="850" y="486" font-size="12" font-weight="600" fill="#111" text-anchor="middle">SW2 · Boost</text>
-  <text x="730" y="452" font-size="11" fill="#2A9D8F">INPUT_PULLUP</text>
-
-  <!-- ===== Status LED (GPIO23) ===== -->
-  <g stroke="#7B2CBF" stroke-width="2.5" fill="none" stroke-linecap="round">
-    <line x1="700" y1="540" x2="750" y2="540"/>
-    <line x1="820" y1="540" x2="880" y2="540"/>
-    <line x1="904" y1="540" x2="1000" y2="540"/>
-  </g>
-  <rect x="750" y="531" width="70" height="18" rx="2" fill="#FFFFFF" stroke="#222" stroke-width="2"/>
-  <text x="785" y="570" font-size="12" font-weight="600" fill="#111" text-anchor="middle">R1 · 220 Ω</text>
-  <polygon points="880,527 880,553 904,540" fill="#FFFFFF" stroke="#222" stroke-width="2" stroke-linejoin="round"/>
-  <line x1="904" y1="527" x2="904" y2="553" stroke="#222" stroke-width="2.5"/>
-  <g stroke="#222" stroke-width="1.6" fill="none" stroke-linecap="round">
-    <line x1="896" y1="522" x2="906" y2="510"/><polyline points="900,510 906,510 906,516"/>
-    <line x1="906" y1="526" x2="916" y2="514"/><polyline points="910,514 916,514 916,520"/>
-  </g>
-  <text x="892" y="570" font-size="12" font-weight="600" fill="#111" text-anchor="middle">LED1</text>
-  <text x="892" y="586" font-size="11" fill="#555" text-anchor="middle">anode ▸ cathode</text>
-
-  <!-- ESP32 GND to the rail -->
-  <line x1="700" y1="600" x2="1000" y2="600" stroke="#222" stroke-width="2.5" stroke-linecap="round"/>
-
-  <!-- ===== Ground rail ===== -->
-  <line x1="1000" y1="380" x2="1000" y2="660" stroke="#222" stroke-width="2.5" stroke-linecap="round"/>
-  <circle cx="1000" cy="460" r="4.5" fill="#222"/>
-  <circle cx="1000" cy="540" r="4.5" fill="#222"/>
-  <circle cx="1000" cy="600" r="4.5" fill="#222"/>
-  <g stroke="#222" stroke-width="2.5" stroke-linecap="round">
-    <line x1="980" y1="660" x2="1020" y2="660"/>
-    <line x1="987" y1="668" x2="1013" y2="668"/>
-    <line x1="994" y1="676" x2="1006" y2="676"/>
-  </g>
-  <text x="1014" y="700" font-size="12" font-weight="600" fill="#222">GND</text>
-
-  <!-- ===== USB to PC ===== -->
-  <line x1="580" y1="642" x2="580" y2="710" stroke="#555" stroke-width="3" stroke-dasharray="8 5"/>
-  <text x="592" y="682" font-size="11" fill="#555">USB cable (data + 5 V power)</text>
-  <rect x="460" y="710" width="240" height="70" rx="10" fill="#EEF6FF" stroke="#222" stroke-width="2"/>
-  <text x="580" y="738" font-size="15" font-weight="700" fill="#111" text-anchor="middle">PC · Chrome / Edge</text>
-  <text x="580" y="758" font-size="12" fill="#555" text-anchor="middle">Web Serial · 115200 baud</text>
-  <text x="580" y="773" font-size="11" fill="#555" text-anchor="middle">$O,roll,pitch,buttons at 60 Hz</text>
+  <!-- ===== USB power ===== -->
+  <line x1="580" y1="592" x2="580" y2="660" stroke="#555" stroke-width="3" stroke-dasharray="8 5"/>
+  <text x="592" y="632" font-size="11" fill="#555">USB cable (5 V power)</text>
+  <rect x="440" y="660" width="280" height="96" rx="10" fill="#EEF6FF" stroke="#222" stroke-width="2"/>
+  <text x="580" y="686" font-size="15" font-weight="700" fill="#111" text-anchor="middle">5 V power over USB</text>
+  <text x="580" y="706" font-size="12" fill="#555" text-anchor="middle">USB charger, power bank or a PC</text>
+  <line x1="460" y1="718" x2="700" y2="718" stroke="#C9D3DE" stroke-width="1"/>
+  <text x="580" y="734" font-size="11" fill="#555" text-anchor="middle">PC only for development: upload firmware,</text>
+  <text x="580" y="748" font-size="11" fill="#555" text-anchor="middle">or play over Web Serial at 115200 baud</text>
 
   <!-- ===== Notes ===== -->
   <g font-size="12.5" fill="#333">
-    <text x="80" y="470" font-size="14" font-weight="700" fill="#111">Notes</text>
-    <text x="80" y="494">1. Feed the GY-521 from 3V3, not 5V/VIN.</text>
-    <text x="80" y="514">2. AD0 to GND sets the I²C address to 0x68.</text>
-    <text x="80" y="534">3. Buttons need no resistors: the firmware</text>
-    <text x="96" y="550">turns on INPUT_PULLUP. Pressed reads LOW.</text>
-    <text x="80" y="570">4. LED: (3.3 V − ~2.0 V) / 220 Ω ≈ 6 mA.</text>
-    <text x="96" y="586">The long leg (anode) faces the resistor.</text>
-    <text x="80" y="606">5. All grounds are joined (one common GND).</text>
+    <text x="80" y="480" font-size="14" font-weight="700" fill="#111">Notes</text>
+    <text x="80" y="504">1. Feed the GY-521 from 3V3, not 5V/VIN.</text>
+    <text x="80" y="524">2. Four wires only. The GY-521 has its own</text>
+    <text x="96" y="540">I²C pull-ups, so no resistors are needed.</text>
+    <text x="80" y="560">3. Leave AD0 open: the module pulls it low,</text>
+    <text x="96" y="576">so the sensor answers at address 0x68.</text>
+    <text x="80" y="596">4. Status light = the board's blue LED (GPIO2):</text>
+    <text x="96" y="612">fast blink = calibrating (hold still),</text>
+    <text x="96" y="628">solid = hotspot on, ready to play,</text>
+    <text x="96" y="644">slow blink = sensor not found (check wiring).</text>
+    <text x="80" y="664">5. Mount the GY-521 flat, parts up, X arrow</text>
+    <text x="96" y="680">pointing to the front (the plane's nose).</text>
   </g>
 
   <!-- ===== Wire colour legend ===== -->
   <g font-size="12" fill="#333">
-    <text x="80" y="736" font-size="14" font-weight="700" fill="#111">Wire colours</text>
-    <line x1="80" y1="756" x2="108" y2="756" stroke="#D7263D" stroke-width="3"/><text x="116" y="760">3V3 power</text>
-    <line x1="210" y1="756" x2="238" y2="756" stroke="#222" stroke-width="3"/><text x="246" y="760">GND</text>
-    <line x1="80" y1="780" x2="108" y2="780" stroke="#1F77B4" stroke-width="3"/><text x="116" y="784">SDA (I²C data)</text>
-    <line x1="210" y1="780" x2="238" y2="780" stroke="#E89F00" stroke-width="3"/><text x="246" y="784">SCL (I²C clock)</text>
-    <line x1="80" y1="804" x2="108" y2="804" stroke="#2A9D8F" stroke-width="3"/><text x="116" y="808">Button inputs</text>
-    <line x1="210" y1="804" x2="238" y2="804" stroke="#7B2CBF" stroke-width="3"/><text x="246" y="808">LED output</text>
+    <text x="80" y="722" font-size="14" font-weight="700" fill="#111">Wire colours</text>
+    <line x1="80" y1="742" x2="108" y2="742" stroke="#D7263D" stroke-width="3"/><text x="116" y="746">3V3 power</text>
+    <line x1="210" y1="742" x2="238" y2="742" stroke="#222" stroke-width="3"/><text x="246" y="746">GND</text>
+    <line x1="80" y1="766" x2="108" y2="766" stroke="#1F77B4" stroke-width="3"/><text x="116" y="770">SDA (I²C data)</text>
+    <line x1="210" y1="766" x2="238" y2="766" stroke="#E89F00" stroke-width="3"/><text x="246" y="770">SCL (I²C clock)</text>
+    <line x1="80" y1="790" x2="108" y2="790" stroke="#7B2CBF" stroke-width="3"/><text x="116" y="794">On-board LED</text>
+    <line x1="210" y1="790" x2="238" y2="790" stroke="#C2410C" stroke-width="3" stroke-dasharray="6 5"/><text x="246" y="794">Wi-Fi (no wire)</text>
   </g>
 
   <!-- ===== Pin table ===== -->
   <g font-size="12" fill="#333">
-    <text x="760" y="736" font-size="14" font-weight="700" fill="#111">Pin map</text>
-    <text x="760" y="756">GPIO21 · SDA</text>
-    <text x="760" y="774">GPIO22 · SCL</text>
-    <text x="760" y="792">GPIO18 · Start (to GND)</text>
-    <text x="760" y="810">GPIO19 · Boost (to GND)</text>
-    <text x="760" y="828">GPIO23 · LED via 220 Ω</text>
+    <text x="800" y="586" font-size="14" font-weight="700" fill="#111">Pin map</text>
+    <text x="800" y="606">3V3 · GY-521 VCC</text>
+    <text x="800" y="624">GND · GY-521 GND</text>
+    <text x="800" y="642">GPIO22 · GY-521 SCL</text>
+    <text x="800" y="660">GPIO21 · GY-521 SDA</text>
+    <text x="800" y="678">GPIO2 · on-board LED (no wire)</text>
   </g>
 </svg>

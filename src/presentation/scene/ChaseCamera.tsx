@@ -3,7 +3,6 @@
 import { useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { PerspectiveCamera, Vector3 } from 'three';
-import { isBoosting } from '@/game/flight';
 import { damp, forwardFrom } from '@/game/math';
 import { runtime } from './runtime';
 
@@ -11,7 +10,6 @@ const DISTANCE = 15;
 const HEIGHT = 4.5;
 const LOOK_AHEAD = 24;
 const FOV = 65;
-const BOOST_FOV = 75;
 const SHAKE = 1.6;
 const CRASH_DISTANCE = 30;
 const CRASH_HEIGHT = 11;
@@ -64,9 +62,8 @@ export function ChaseCamera() {
       camera.rotation.z += (Math.random() - 0.5) * k * 0.04;
     }
 
-    const fov = damp(camera.fov, isBoosting(p) ? BOOST_FOV : FOV, 4, Math.min(dt, 0.05));
-    if (Math.abs(fov - camera.fov) > 0.01) {
-      camera.fov = fov;
+    if (Math.abs(FOV - camera.fov) > 0.01) {
+      camera.fov = damp(camera.fov, FOV, 4, Math.min(dt, 0.05));
       camera.updateProjectionMatrix();
     }
   }, -1);

@@ -13,7 +13,6 @@
   --cyan: #5ed3f3;
   --green: #3ddc84;
   --red: #ff6b6b;
-  --boost: #ff9a3c;
   --grotesk: var(--font-grotesk), 'Space Grotesk', system-ui, sans-serif;
   --body: var(--font-inter), Inter, system-ui, sans-serif;
   --edge: 56px;
@@ -500,51 +499,6 @@ kbd {
   font-size: 15px;
 }
 
-.hud-boost {
-  right: 32px;
-  bottom: 28px;
-  width: 300px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.boost-state {
-  font-size: 13px;
-  font-weight: 600;
-  padding: 3px 8px;
-  border-radius: 6px;
-  background: rgba(255, 255, 255, 0.1);
-  color: var(--light);
-}
-
-.boost-state.ready {
-  background: rgba(255, 154, 60, 0.2);
-  color: #ffc08a;
-}
-
-.boost-state.boosting {
-  background: var(--boost);
-  color: var(--on-amber);
-}
-
-.meter {
-  height: 10px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.16);
-  overflow: hidden;
-}
-
-.meter-fill {
-  height: 100%;
-  border-radius: inherit;
-  background: var(--boost);
-  transition: width 100ms linear;
-}
-
-.meter-fill.recharging {
-  background: rgba(255, 154, 60, 0.55);
-}
 
 .marker {
   position: absolute;
@@ -1020,25 +974,6 @@ input[type='range'] {
   border-radius: 3px;
   background: var(--amber);
 }
-.button-test {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.test-chip {
-  padding: 8px 14px;
-  border-radius: 999px;
-  font-size: 14px;
-  font-weight: 600;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid var(--line);
-  color: var(--muted);
-}
-.test-chip.on {
-  background: rgba(61, 220, 132, 0.18);
-  border-color: var(--green);
-  color: var(--green);
-}
 
 @media (max-height: 820px) {
   :root {
@@ -1078,9 +1013,6 @@ input[type='range'] {
   .results-grid,
   .settings-grid {
     grid-template-columns: 1fr;
-  }
-  .hud-boost {
-    width: 220px;
   }
 }
 

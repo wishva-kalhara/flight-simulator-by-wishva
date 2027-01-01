@@ -85,9 +85,9 @@ describe('Wi-Fi controller', () => {
     expect(input.info.status).toBe('connected');
     expect(input.info.port).toBe('Wi-Fi · 192.168.4.1');
 
-    last().say('$O,35.0,-17.5,2');
+    last().say('$O,35.0,-17.5');
     await flush();
-    expect(input.raw()).toEqual({ roll: 35, pitch: -17.5, buttons: 2 });
+    expect(input.raw()).toEqual({ roll: 35, pitch: -17.5 });
     expect(input.isLive()).toBe(true);
   });
 
@@ -103,7 +103,7 @@ describe('Wi-Fi controller', () => {
     last().say('$PONG,0.2.0');
     await vi.advanceTimersByTimeAsync(0);
     expect(input.info.firmware).toBe('0.2.0');
-    last().say('$O,0,0,0');
+    last().say('$O,0,0');
     await vi.advanceTimersByTimeAsync(0);
     await input.rezeroGyro();
     await vi.advanceTimersByTimeAsync(0);
@@ -127,7 +127,7 @@ describe('Wi-Fi controller', () => {
     await vi.advanceTimersByTimeAsync(0);
     last().accept();
     await done;
-    last().say('$O,1,2,0');
+    last().say('$O,1,2');
     await vi.advanceTimersByTimeAsync(0);
 
     last().drop();

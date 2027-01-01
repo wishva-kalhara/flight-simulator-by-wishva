@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { HOLD_TO_CALIBRATE_MS, LineSplitter, StartButton, mapTilt, parseLine, usbChipName, wrapDegrees } from './serialProtocol';
+import { LineSplitter, mapTilt, parseLine, usbChipName, wrapDegrees } from './serialProtocol';
 
 describe('parseLine', () => {
   it('reads an orientation packet', () => {
-    expect(parseLine('$O,-12.5,4.0,0')).toEqual({ type: 'orientation', roll: -12.5, pitch: 4, buttons: 0 });
-    expect(parseLine('$O,3,-0.5,3\r')).toEqual({ type: 'orientation', roll: 3, pitch: -0.5, buttons: 3 });
+    expect(parseLine('$O,-12.5,4.0')).toEqual({ type: 'orientation', roll: -12.5, pitch: 4 });
+    expect(parseLine('$O,3,-0.5\r')).toEqual({ type: 'orientation', roll: 3, pitch: -0.5 });
   });
 
   it('reads the firmware version', () => {
@@ -12,13 +12,13 @@ describe('parseLine', () => {
   });
 
   it('ignores debug text and malformed lines', () => {
-    for (const line of ['MPU6050 found', '# calibrating', '', '$O,1,2', '$O,a,2,0', '$O,1,2,x', '$O,1,2,0,9', '$X,1', '$O,400,0,0', '$PONG,']) {
+    for (const line of ['MPU6050 found', '# calibrating', '', '$O,1', '$O,a,2', '$O,1,2,x', '$O,1,2,0,9', '$X,1', '$O,400,0,0', '$PONG,']) {
       expect(parseLine(line)).toBeNull();
     }
   });
 
-  it('keeps only the two button bits', () => {
-    expect(parseLine('$O,0,0,7')).toMatchObject({ buttons: 3 });
+  it('accepts and ignores the buttons field of firmware 0.3 and older', () => {
+    expect(parseLine('$O,1.5,-2,3')).toEqual({ type: 'orientation', roll: 1.5, pitch: -2 });
   });
 });
 
@@ -69,25 +69,6 @@ describe('mapTilt', () => {
   it('handles angles across ±180', () => {
     expect(wrapDegrees(190)).toBe(-170);
     expect(mapTilt(-175, 175, m)).toBeGreaterThan(0);
-  });
-});
-
-describe('StartButton', () => {
-  it('reports a tap on release', () => {
-    const b = new StartButton();
-    expect(b.update(true, 0)).toBeNull();
-    expect(b.update(true, 100)).toBeNull();
-    expect(b.update(false, 150)).toBe('tap');
-    expect(b.update(false, 200)).toBeNull();
-  });
-
-  it('reports a hold once after 1 s, and no tap after it', () => {
-    const b = new StartButton();
-    b.update(true, 0);
-    expect(b.update(true, HOLD_TO_CALIBRATE_MS - 1)).toBeNull();
-    expect(b.update(true, HOLD_TO_CALIBRATE_MS)).toBe('hold');
-    expect(b.update(true, HOLD_TO_CALIBRATE_MS + 500)).toBeNull();
-    expect(b.update(false, HOLD_TO_CALIBRATE_MS + 600)).toBeNull();
   });
 });
 

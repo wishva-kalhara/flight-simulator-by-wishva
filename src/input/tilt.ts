@@ -1,9 +1,6 @@
 import {
   BAUD_RATE,
-  BUTTON_BOOST,
-  BUTTON_START,
   LineSplitter,
-  StartButton,
   mapTilt,
   parseLine,
   usbChipName,
@@ -72,8 +69,6 @@ export interface TiltOptions {
   offsets: () => { roll: number; pitch: number };
   /** Called whenever TiltInfo changes. */
   onInfo?: (info: TiltInfo) => void;
-  /** Called when the Start button is held for 1 s (recalibrate). */
-  onHold?: () => void;
   /** The link to start with; defaults to navigator.serial. */
   serial?: WebSerial | null;
   /** What that link is; defaults to 'serial' (USB). */
@@ -94,7 +89,7 @@ const describeError = (e: unknown): string => {
 
 /**
  * The ESP32 tilt controller, over USB (Web Serial, 115200 baud) or Wi-Fi (a WebSocket, see wifi.ts).
- * Reads "$O,roll,pitch,buttons" lines and turns them into the same ControlState the keyboard gives.
+ * Reads "$O,roll,pitch" lines and turns them into the same ControlState the keyboard gives.
  */
 export class TiltInput implements InputSource {
   status: InputStatus = 'disconnected';
@@ -110,17 +105,14 @@ export class TiltInput implements InputSource {
   /** The connect or reconnect in progress, so a second call (a double click, React's double effect) waits for it. */
   private pending: Promise<boolean> | null = null;
   private lines = new LineSplitter();
-  private startButton = new StartButton();
 
   private rawRoll = 0;
   private rawPitch = 0;
-  private buttons = 0;
   private lastPacketAt = 0;
   private samples: { roll: number; pitch: number }[] = [];
   private rateCount = 0;
   private rateWindowStart = 0;
   private rate = 0;
-  private tapPending = false;
   private roll = 0;
   private pitch = 0;
   private lastRead = 0;
@@ -250,9 +242,9 @@ export class TiltInput implements InputSource {
     return this.signal(now) === 'live';
   }
 
-  /** The latest angles straight from the device (degrees, before calibration) and buttons. */
-  raw(): { roll: number; pitch: number; buttons: number } {
-    return { roll: this.rawRoll, pitch: this.rawPitch, buttons: this.buttons };
+  /** The latest angles straight from the device (degrees, before calibration). */
+  raw(): { roll: number; pitch: number } {
+    return { roll: this.rawRoll, pitch: this.rawPitch };
   }
 
   /** Average of the last half second of angles: the pose to store as "level". Null without a signal. */
@@ -277,7 +269,6 @@ export class TiltInput implements InputSource {
     if (!this.isLive(now)) {
       this.roll = 0;
       this.pitch = 0;
-      this.tapPending = false;
       return NEUTRAL_CONTROL;
     }
     const m = this.options.mapping();
@@ -288,9 +279,8 @@ export class TiltInput implements InputSource {
     this.roll += (rollTarget - this.roll) * k;
     this.pitch += (pitchTarget - this.pitch) * k;
 
-    const start = this.tapPending;
-    this.tapPending = false;
-    return { roll: this.roll, pitch: this.pitch, boost: (this.buttons & BUTTON_BOOST) !== 0, start };
+    // The controller has no buttons: starting and resuming are done on screen (or with Enter).
+    return { roll: this.roll, pitch: this.pitch, start: false };
   }
 
   // ---------- connection ----------
@@ -317,7 +307,6 @@ export class TiltInput implements InputSource {
     this.portName = port.label ?? usbChipName(info.usbVendorId, info.usbProductId);
     this.firmware = null;
     this.lines.reset();
-    this.startButton.reset();
     this.samples = [];
     this.lastPacketAt = 0;
     this.rate = 0;
@@ -453,7 +442,6 @@ export class TiltInput implements InputSource {
       const now = this.now();
       this.rawRoll = packet.roll;
       this.rawPitch = packet.pitch;
-      this.buttons = packet.buttons;
       this.lastPacketAt = now;
       this.samples.push({ roll: packet.roll, pitch: packet.pitch });
       if (this.samples.length > NEUTRAL_SAMPLES) this.samples.shift();
@@ -465,9 +453,6 @@ export class TiltInput implements InputSource {
         this.rateWindowStart = now;
       }
 
-      const press = this.startButton.update((packet.buttons & BUTTON_START) !== 0, now);
-      if (press === 'tap') this.tapPending = true;
-      else if (press === 'hold') this.options.onHold?.();
       this.emit(now);
     }
   }

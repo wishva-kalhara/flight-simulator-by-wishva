@@ -54,10 +54,11 @@ Title → (Connect / calibrate controller, Phase 2 only) → Fly → Pass rings,
 |---|---|---|
 | Bank / turn left & right | `A` / `D` or `←` / `→` | Roll the controller left or right |
 | Nose up / down (climb / dive) | `W` / `S` or `↑` / `↓` | Pitch the controller forward or back |
-| Boost | `Space` | **Boost** button |
-| Start / confirm | `Enter` | **Start** button (short press) |
-| Recalibrate (set neutral) | `C` | **Start** button (hold 1 s) |
+| Start / confirm | `Enter` | On-screen **Play** / **Resume** / **Play again** buttons (or `Enter`) |
+| Recalibrate (set neutral) | `C` | On-screen **Recalibrate controller** in the Pause menu (or `C`) |
 | Pause | `Esc` / `P` | Browser key (`Esc`), v1 |
+
+- **The controller has no buttons.** It is only the ESP32 and the GY-521, so it only tilts. Everything else is done with the on-screen buttons (tap or click) or the keyboard. Hardware buttons may come back later on free GPIOs (§12).
 
 - **Arcade steering:** rolling banks the plane, and the bank angle makes it turn. There is no separate yaw control.
 - **Invert pitch** is a setting (default: pulling back / `S` = nose up, like a real plane; invert makes `W` = up).
@@ -69,11 +70,11 @@ Title → (Connect / calibrate controller, Phase 2 only) → Fly → Pass rings,
 - **Pitch:** pitch rate = `pitch × 50°/s`, with the nose angle clamped to ±40° so the plane can't loop.
 - **Auto-level:** with no input, bank eases back to 0 and pitch drifts gently back toward level.
 - **Altitude limits:** touching the ground ends the run. A soft ceiling gently pushes the nose down above the maximum altitude.
-- **Camera:** third-person chase camera behind and slightly above the plane, smoothed, with a slight field-of-view widening during boost.
+- **Camera:** third-person chase camera behind and slightly above the plane, smoothed.
 
-### 4.4 Speed and boost
+### 4.4 Speed
 - **Base speed** starts at S₀ and rises 2% per ring passed, capped at 1.8 × S₀ (the difficulty ramp).
-- **Boost:** 1.6× speed for 1.5 s, then a 5 s cooldown. The HUD shows a boost meter that refills.
+- There is **no boost**: speed only changes with the ramp, so the player never needs a button mid-flight.
 
 ### 4.5 Rings
 - There are always **6 rings ahead** of the plane. When one is passed or missed, a new one is added at the far end.
@@ -102,10 +103,10 @@ Title → (Connect / calibrate controller, Phase 2 only) → Fly → Pass rings,
 Six screens are designed as clickable HTML mockups (see §10):
 
 1. **Title / Home** — game logo, *Play*, *Settings*, and high score. It shows the current input source ("Keyboard" or "Controller: connected / not connected"). The plane idles in the background.
-2. **Controller connect and calibrate** *(Phase 2)* — a *Connect controller* button (opens the browser's serial-port picker), connection status, a live 3D preview of the controller's tilt, live roll and pitch readouts, a "hold it level and press Calibrate" step, and a button-test row (Start / Boost light up when pressed).
-3. **In-game HUD** — score, multiplier and streak, misses (3 icons), speed, boost meter, a direction arrow to the next ring, and an input and connection badge (warns if the controller disconnects mid-run).
+2. **Controller connect and calibrate** *(Phase 2)* — a *Connect controller* button (opens the browser's serial-port picker), connection status, a live 3D preview of the controller's tilt, live roll and pitch readouts, and a "hold it level and press Calibrate" step.
+3. **In-game HUD** — score, multiplier and streak, misses (3 icons), speed, a direction arrow to the next ring, and an input and connection badge (warns if the controller disconnects mid-run).
 4. **Pause** — Resume, Recalibrate (Phase 2), Settings, Quit to title. The game freezes behind a blurred overlay.
-5. **Game over / Results** — final score, rings passed, best streak, accuracy %, "New high score!" banner, *Play again* and *Title* buttons.
+5. **Game over / Results** — final score, rings passed, best streak, accuracy %, "New high score!" banner, *Play again* and *Home* buttons.
 6. **Settings** — input source (Keyboard / Controller), sensitivity, dead zone, invert pitch, maximum tilt angle (controller), graphics quality (low / medium / high), and volume (if sound is added).
 
 ## 6. Technical architecture (web)
@@ -123,7 +124,6 @@ Every input source produces the same normalized **control state** on every frame
 interface ControlState {
   roll: number;     // -1 (full left) .. +1 (full right)
   pitch: number;    // -1 (nose down) .. +1 (nose up)
-  boost: boolean;
   start: boolean;   // edge-triggered (pressed this frame)
 }
 
@@ -162,12 +162,12 @@ docs/                schematic.svg, wiring, mockups
 ```
  [MPU6050 sensor] --I²C (2 wires)--> [ESP32] --USB cable (serial)----> [Browser: Web Serial] --> game
    measures tilt                    filters, adds   \--Wi-Fi (WebSocket)--> [Browser: WebSocket]
-   & rotation speed                 button states             reads lines of text,
+   & rotation speed                 roll & pitch              reads lines of text,
                                                               turns them into ControlState
 ```
 - The **MPU6050** contains an accelerometer (it senses gravity, so it knows which way is down) and a gyroscope (it senses rotation speed).
 - The **ESP32** reads both about 200 times a second and combines them with a **complementary filter**. The gyro gives smooth, fast response and the accelerometer corrects drift. The result is stable **roll** and **pitch** angles.
-- It sends those angles plus the button states as a short line of text, about 60 times a second, over USB and over its own Wi-Fi hotspot at the same time.
+- It sends those two angles as a short line of text, about 60 times a second, over USB and over its own Wi-Fi hotspot at the same time.
 - The browser converts angles to the −1..+1 control range using the dead zone, maximum tilt and sensitivity settings.
 
 ### 7.2 Bill of materials (BOM)
@@ -180,11 +180,10 @@ Prices are rough USD ranges from AliExpress/Amazon-type sellers and vary by regi
 | 2 | **MPU6050 module, "GY-521"** | 1 | 6-axis gyroscope + accelerometer | $1.5–3 |
 | 3 | **Breadboard, 830-point** | 2 | Solderless prototyping (see note A) | $2–4 each |
 | 4 | **Jumper wires**, male-male set (~40 pcs) | 1 set | Connections on the breadboard | $1–3 |
-| 5 | **Tactile push buttons**, 12×12 mm with caps (or 6×6 mm) | 2 (+spares) | Start/Recalibrate and Boost | $1 per pack |
-| 6 | **5 mm LED** (any colour) | 1 | Status light | <$1 (kit) |
-| 7 | **220 Ω resistor** (¼ W) | 1 | Limits LED current | <$1 (kit) |
-| 8 | **USB data cable** matching the board (Micro-USB or USB-C) | 1 | Power + data to the PC (see note B) | $2–3 |
-| | **Core total** | | | **≈ $15–25** |
+| 5 | **USB data cable** matching the board (Micro-USB or USB-C) | 1 | Power + data to the PC (see note B) | $2–3 |
+| | **Core total** | | | **≈ $10–20** |
+
+That is all: **no buttons, no LED and no resistors**. The status light is the blue LED already on the ESP32 board (GPIO 2), and the controls that would have been buttons are on screen (§4.2). Breadboards and jumper wires are optional too: four female-female jumper wires from the GY-521 straight to the ESP32's pins work just as well.
 
 **Optional / recommended**
 
@@ -193,7 +192,6 @@ Prices are rough USD ranges from AliExpress/Amazon-type sellers and vary by regi
 | Soldering iron kit + solder | The GY-521 usually ships with **unsoldered header pins** (see note C) |
 | Multimeter | Checking voltages and connections, a very useful beginner tool |
 | ESP32 30-pin breakout / expansion board | Alternative to two breadboards, with screw terminals or pin headers for every pin |
-| Electronics starter kit (resistors, LEDs, buttons, wires) | Covers items 4–7 cheaply, with spares |
 | Cardboard / 3D-printed handle | For the Phase 2 handheld build (M2.4) |
 
 **Beginner notes**
@@ -210,16 +208,10 @@ Prices are rough USD ranges from AliExpress/Amazon-type sellers and vary by regi
 | GY-521 **GND** | **GND** | Black | Common ground |
 | GY-521 **SDA** | **GPIO 21** | Blue | I²C data (ESP32 default SDA) |
 | GY-521 **SCL** | **GPIO 22** | Yellow | I²C clock (ESP32 default SCL) |
-| GY-521 **AD0** | **GND** | Black | Sets I²C address to `0x68` |
-| GY-521 XDA, XCL, INT | — | — | Not connected in v1 |
-| Button **Start** leg 1 | **GPIO 18** | Green | Internal pull-up enabled in code |
-| Button **Start** leg 2 | **GND** | Black | Pressed = reads LOW |
-| Button **Boost** leg 1 | **GPIO 19** | Orange | Internal pull-up enabled in code |
-| Button **Boost** leg 2 | **GND** | Black | Pressed = reads LOW |
-| LED **anode** (long leg, +) | **GPIO 23** via **220 Ω** | White | Resistor in series |
-| LED **cathode** (short leg, −) | **GND** | Black | |
+| GY-521 AD0, XDA, XCL, INT | — | — | Not connected. The GY-521 pulls AD0 low itself, so the address is `0x68` |
+| *(on the board)* blue LED | **GPIO 2** | — | Already wired on the DevKit; the firmware uses it as the status light |
 
-**Why these pins:** GPIO 21/22 are the ESP32's default I²C pins. GPIO 18/19/23 are ordinary safe pins. We avoid the *strapping* pins (0, 2, 5, 12, 15), which affect boot, and the *input-only* pins (34–39), which have no internal pull-ups.
+**Four wires, nothing else.** GPIO 21/22 are the ESP32's default I²C pins, and the GY-521 has its own I²C pull-up resistors. GPIO 2 is a *strapping* pin (it matters at boot), but the board's own LED is already on it and driving it after boot is safe.
 
 ### 7.4 Schematic (text version)
 
@@ -231,16 +223,15 @@ The drawn schematic is [`docs/schematic.svg`](docs/schematic.svg): colour-coded 
    GY-521 (MPU6050)  │                     │
    ┌──────────┐      │                     │
    │ VCC ─────┼──────┤ 3V3                 │
-   │ GND ─────┼──┬───┤ GND                 │
-   │ SCL ─────┼──┼───┤ GPIO22 (SCL)        │
-   │ SDA ─────┼──┼───┤ GPIO21 (SDA)        │
-   │ AD0 ─────┼──┤   │                     │
-   │ XDA  XCL │  │   │            GPIO18 ├─────o  o─────┐  [START button]
-   │ INT (nc) │  │   │            GPIO19 ├─────o  o─────┤  [BOOST button]
-   └──────────┘  │   │            GPIO23 ├──[220Ω]──►|──┤  [Status LED]
-                 │   │                     │            │
-                 └───┤ GND ────────────────┴────────────┘  (common ground)
-                     │   USB ══════════════► PC (power + serial data)
+   │ GND ─────┼──────┤ GND                 │
+   │ SCL ─────┼──────┤ GPIO22 (SCL)        │
+   │ SDA ─────┼──────┤ GPIO21 (SDA)        │
+   │ AD0 (nc) │      │                     │
+   │ XDA  XCL │      │  on the board:      │
+   │ INT (nc) │      │  GPIO2 ─[R]─►|─ GND │  [blue status LED, no wiring]
+   └──────────┘      │                     │
+                     │   USB ══════════════► 5 V power (charger, power bank or PC)
+                     │   Wi-Fi ))) hotspot ─► laptop / tablet / phone (game + controls)
                      └─────────────────────┘
 ```
 
@@ -249,23 +240,23 @@ The drawn schematic is [`docs/schematic.svg`](docs/schematic.svg): colour-coded 
 - **Toolchain:** Arduino IDE 2.x with the *esp32 by Espressif* board package (or PlatformIO). Board: "ESP32 Dev Module".
 - **Libraries:** `Adafruit MPU6050` + `Adafruit Unified Sensor` (simplest), or the Electronic Cats `MPU6050` library if we later use the sensor's built-in DMP fusion. For Wi-Fi: `WebSockets` (Markus Sattler); `WiFi` (hotspot), `WebServer` and `DNSServer` come with the board package.
 - **Partition scheme:** **Huge APP (3MB No OTA/1MB SPIFFS)**, because the game is stored inside the firmware (§7.9). The default 1.2 MB app space is too small.
-- **Startup:** LED blinks fast. The device averages the gyro for 2 s while held still to remove its *bias* (zero offset), then the LED turns solid on.
+- **Startup:** the board's blue LED (GPIO 2) blinks fast. The device averages the gyro for 2 s while held still to remove its *bias* (zero offset), then the LED turns solid on.
 - **Loop:** read the sensor at about 200 Hz, then apply the complementary filter (α ≈ 0.98):
   `angle = α·(angle + gyroRate·dt) + (1−α)·accelAngle`
-- **Buttons:** debounced (about 20 ms) with internal pull-ups.
+- **No buttons:** the firmware only reads the sensor; starting, pausing and recalibrating are on screen.
 - **Output:** one line every ~16 ms (≈60 Hz) at **115200 baud**.
 - **LED states:** fast blink = calibrating · solid = hotspot on and streaming · slow blink = sensor not found (check wiring).
-- **Version:** firmware 0.2.0 added Wi-Fi through a home network; **0.3.0** replaces that with the controller's own hotspot, which also serves the game (§7.9).
+- **Version:** firmware 0.2.0 added Wi-Fi through a home network; **0.3.0** replaces that with the controller's own hotspot, which also serves the game (§7.9); **0.4.0** drops the Start and Boost buttons and the external LED (ESP32 + GY-521 only, protocol v2).
 
-### 7.6 Serial protocol v1 (ESP32 → browser)
+### 7.6 Serial protocol v2 (ESP32 → browser)
 Plain text, one message per line, easy to read in the Arduino Serial Monitor:
 
 ```
-$O,<roll_deg>,<pitch_deg>,<buttons>\n
+$O,<roll_deg>,<pitch_deg>\n
 ```
 - `roll_deg`, `pitch_deg`: angles in degrees with 1 decimal, e.g. `-12.5`
-- `buttons`: bit field. Bit 0 = Start, bit 1 = Boost. Example: `2` = Boost held.
-- Example: `$O,-12.5,4.0,0`
+- Example: `$O,-12.5,4.0`
+- v1 (firmware 0.3.0 and older) added a `,<buttons>` bit field. The game still accepts it and ignores it.
 
 **Browser → ESP32 commands**
 
@@ -305,7 +296,7 @@ The ESP32 has 2.4 GHz Wi-Fi built in, so no extra parts are needed. The controll
 - **Captive portal:** a DNS server answers **every** name with 192.168.4.1, so the checks phones and laptops make when they join a network ("am I online?") reach the board. A device that hasn't seen the welcome page yet is redirected to `http://192.168.4.1/welcome`, which makes the device show its sign-in window. Once a device has opened `/welcome` or the game, its checks get the "online" answer (Android/Chrome `generate_204`, Apple `hotspot-detect.html`, Windows `connecttest.txt` / `ncsi.txt`, Firefox `success.txt`), so it stops asking and stays on the Wi-Fi. Windows' own browser link (`msftconnecttest.com/redirect`) goes straight to the game. The list of such devices is cleared when the last one leaves.
 - **Game server:** a web server on **port 80** serves the game from flash. `npm run pack:controller` runs `next build` (static export to `out/`) and then `src/firmware/tools/pack-web.mjs`, which gzips every file and writes them as byte arrays into `src/firmware/flight_controller/src/web_assets.h` (generated, not in git). One upload puts the controller code and the game on the board. About **750 KB** gzipped today; the script warns past ~1.9 MB. Files under `/_next/static/` have hashed names, so they are sent with a one-year cache; pages are sent with `no-cache`. Without the header the sketch still builds, and its page tells you to run the pack step.
 - **Tilt stream:** a WebSocket server on **port 81** (`ws://192.168.4.1:81/`). Each message is one protocol-v1 line without the newline; the browser sends `PING` and `CAL` the same way.
-- **Browser side:** `WifiLink` / `WifiPort` (`src/input/wifi.ts`) give `TiltInput` a serial-port-shaped object, so parsing, smoothing, calibration, the Start-button gestures and the auto-pause all work unchanged. The address is always `192.168.4.1`. When the page itself came from the controller (`location.hostname` is `192.168.4.1`), the game picks the Wi-Fi controller as its input on first start and connects by itself; while Wi-Fi is the chosen input it retries every 3 s.
+- **Browser side:** `WifiLink` / `WifiPort` (`src/input/wifi.ts`) give `TiltInput` a serial-port-shaped object, so parsing, smoothing, calibration and the auto-pause all work unchanged. The address is always `192.168.4.1`. When the page itself came from the controller (`location.hostname` is `192.168.4.1`), the game picks the Wi-Fi controller as its input on first start and connects by itself; while Wi-Fi is the chosen input it retries every 3 s.
 - **USB stays** for development: `npm run dev` on a computer, Chrome or Edge, USB cable. The same lines go out over both links at once.
 
 **Limits**
@@ -324,7 +315,7 @@ The ESP32 has 2.4 GHz Wi-Fi built in, so no extra parts are needed. The controll
 | M1.1 | Project setup | Next.js + R3F app runs locally and shows a 3D scene with sky and ground |
 | M1.2 | Plane + flight model | Plane flies forward, banks, turns and climbs with the keyboard; chase camera follows smoothly |
 | M1.3 | Rings | Endless reachable rings spawn ahead; pass and miss are detected correctly (unit-tested) |
-| M1.4 | Game rules | Score, streak multiplier, perfect bonus, 3-miss and ground game over, speed ramp, boost |
+| M1.4 | Game rules | Score, streak multiplier, perfect bonus, 3-miss and ground game over, speed ramp |
 | M1.5 | Screens + HUD | All Phase 1 screens (Title, HUD, Pause, Results, Settings) working; high scores saved |
 | M1.6 | Polish | Bloom, ring burst effect, scenery, stable 60 fps target, input abstraction in place |
 
@@ -332,7 +323,7 @@ The ESP32 has 2.4 GHz Wi-Fi built in, so no extra parts are needed. The controll
 | # | Milestone | Done when |
 |---|---|---|
 | M2.1 | Breadboard + sensor test | Circuit wired per §7.3; Arduino Serial Monitor shows changing raw sensor values |
-| M2.2 | Firmware | Filtered roll and pitch, buttons and LED states work; outputs protocol v1 at ~60 Hz |
+| M2.2 | Firmware | Filtered roll and pitch and the on-board LED states work; outputs protocol v2 at ~60 Hz |
 | M2.3 | Web Serial integration | `SerialInput` connects, parses and maps tilt; Connect & Calibrate screen working; disconnect auto-pauses |
 | M2.3b | Wi-Fi link | After `npm run pack:controller` and one upload: switch on, join `Flight Controller XXXX` from a phone, tablet and laptop, the welcome page opens by itself, Play loads the game from the board, it connects and flies, auto-pauses when the link drops and reconnects by itself |
 | M2.4 | Handheld build | Breadboard or parts mounted in a simple handle (cardboard or 3D-printed); comfortable to hold for a full run |
@@ -379,6 +370,7 @@ The `.dc.html` copies are kept as a reference. They need the canvas runtime, so 
 ## 12. Future (v2+ ideas, out of scope now)
 - **Wireless controller over Bluetooth LE** (Web Bluetooth): add a LiPo battery + TP4056 charger module + power switch; the same `ControlState` interface means the game doesn't change.
 - Vibration motor feedback on ring pass or miss; buzzer.
+- Hardware Start and Recalibrate buttons on free GPIOs (e.g. 18 and 19, to GND with the internal pull-ups); the protocol would get a buttons field again.
 - Throttle knob (potentiometer) for manual speed.
 - Sensor upgrade to **BNO085/BNO055** (built-in sensor fusion, usable yaw).
 - Sound effects and music; daily seeded courses; ghost replays.
@@ -389,6 +381,6 @@ The `.dc.html` copies are kept as a reference. They need the canvas runtime, so 
 - **I²C** — a 2-wire communication bus (SDA = data, SCL = clock) the ESP32 uses to talk to the sensor.
 - **Roll / Pitch / Yaw** — rotation around the front-to-back axis (banking), the side-to-side axis (nose up or down) and the vertical axis (nose left or right).
 - **Complementary filter** — a simple way to combine a fast but drifting gyro with a slow but stable accelerometer to get a good angle.
-- **Pull-up resistor** — keeps a pin reading HIGH until a button connects it to GND. The ESP32 has these built in.
+- **Pull-up resistor** — keeps a line reading HIGH unless something pulls it to GND. The GY-521 has them on its I²C lines, and the ESP32 has them built in for buttons.
 - **Web Serial API** — a browser feature (Chrome/Edge) that lets a web page read and write a USB serial device after the user approves it.
 - **Dead zone** — a small range around center where input is ignored, so tiny hand shakes don't move the plane.

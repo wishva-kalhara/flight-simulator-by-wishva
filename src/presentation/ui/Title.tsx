@@ -59,10 +59,7 @@ export function Title() {
               <b>Tilt</b> bank &amp; pitch
             </span>
             <span>
-              <b>Start</b> play · hold to recalibrate
-            </span>
-            <span>
-              <b>Boost</b> button
+              <b>Play</b> on screen or Enter
             </span>
           </>
         ) : (
@@ -72,9 +69,6 @@ export function Title() {
             </span>
             <span>
               <b>A / D</b> bank
-            </span>
-            <span>
-              <b>Space</b> boost
             </span>
           </>
         )}

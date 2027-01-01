@@ -8,7 +8,6 @@ export interface ControlState {
   roll: number;
   /** -1 (nose down) .. +1 (nose up) */
   pitch: number;
-  boost: boolean;
   /** Edge-triggered: true only on the frame the button was pressed. */
   start: boolean;
 }
@@ -30,4 +29,4 @@ export interface InputSource {
   status: InputStatus;
 }
 
-export const NEUTRAL_CONTROL: ControlState = { roll: 0, pitch: 0, boost: false, start: false };
+export const NEUTRAL_CONTROL: ControlState = { roll: 0, pitch: 0, start: false };

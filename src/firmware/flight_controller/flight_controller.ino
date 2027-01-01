@@ -1,4 +1,4 @@
-// Flight Simulator by Wishva: ESP32 + MPU6050 tilt controller, firmware 0.3.0
+// Flight Simulator by Wishva: ESP32 + MPU6050 tilt controller, firmware 0.4.0
 //
 // Switch on, connect, play. The controller opens its own Wi-Fi hotspot "Flight Controller XXXX"
 // (the last 4 characters come from the board, so two controllers never share a name). A phone,
@@ -13,13 +13,13 @@
 //
 // The same lines go out over USB too (115200 baud), for development with `npm run dev`:
 //
-//   $O,<roll>,<pitch>,<buttons>      e.g.  $O,-12.5,4.0,0
+//   $O,<roll>,<pitch>      e.g.  $O,-12.5,4.0
 //
 // roll  > 0 : right side down          pitch > 0 : nose (front) up
-// buttons   : bit 0 = Start, bit 1 = Boost
+// There are no buttons: the player starts, pauses and recalibrates with the game's on-screen buttons.
 //
 // The game may send (over USB or Wi-Fi):
-//   PING        -> the board answers "$PONG,0.3.0"
+//   PING        -> the board answers "$PONG,0.4.0"
 //   CAL         -> the board measures the gyro bias again (keep it still for 2 s)
 //
 // Lines starting with "#" are notes for you in the Serial Monitor; the game ignores them.
@@ -28,8 +28,9 @@
 // "Huge APP (3MB No OTA/1MB SPIFFS)", or the game does not fit.
 // Libraries: Adafruit MPU6050, Adafruit Unified Sensor, WebSockets (by Markus Sattler).
 // WiFi, WebServer and DNSServer come with the ESP32 board package.
-// Wiring (PRD section 7.3): SDA -> GPIO21, SCL -> GPIO22, VCC -> 3V3, GND -> GND, AD0 -> GND,
-// Start button GPIO18 -> GND, Boost button GPIO19 -> GND, LED GPIO23 -> 220 ohm -> LED -> GND.
+// Parts: just the ESP32 dev board and a GY-521 (MPU6050) board, 4 wires (PRD section 7.3):
+// GY-521 VCC -> 3V3, GND -> GND, SCL -> GPIO22, SDA -> GPIO21. Leave AD0 unconnected (it reads as 0x68).
+// The status light is the board's own blue LED on GPIO2.
 
 #include <Adafruit_MPU6050.h>
 #include <Adafruit_Sensor.h>
@@ -55,14 +56,12 @@ const char *HOTSPOT_NAME = "Flight Controller";  // the board adds 4 characters 
 const int HOTSPOT_CHANNEL = 6;
 const int HOTSPOT_MAX_DEVICES = 4;
 
-const char *FIRMWARE_VERSION = "0.3.0";
+const char *FIRMWARE_VERSION = "0.4.0";
 const long BAUD_RATE = 115200;
 
 const int PIN_SDA = 21;
 const int PIN_SCL = 22;
-const int PIN_START = 18;
-const int PIN_BOOST = 19;
-const int PIN_LED = 23;
+const int PIN_LED = 2;  // the blue LED built into most ESP32 dev boards
 
 const uint16_t WEB_PORT = 80;   // the game's pages
 const uint16_t WS_PORT = 81;    // the tilt stream
@@ -71,7 +70,6 @@ const uint16_t DNS_PORT = 53;
 const float ALPHA = 0.98f;                    // complementary filter: how much to trust the gyro
 const unsigned long SAMPLE_US = 5000;         // 200 Hz sensor reads
 const unsigned long SEND_MS = 16;             // about 60 lines per second
-const unsigned long DEBOUNCE_MS = 20;
 const unsigned long CALIBRATION_MS = 2000;    // gyro bias averaging time
 const unsigned long SENSOR_RETRY_MS = 1000;
 
@@ -132,15 +130,6 @@ IPAddress accepted[MAX_ACCEPTED];
 int acceptedCount = 0;
 int acceptedNext = 0;
 
-struct Button {
-  int pin;
-  bool stable;          // debounced state, true = pressed
-  bool lastRaw;
-  unsigned long changedAt;
-};
-Button startButton = {PIN_START, false, false, 0};
-Button boostButton = {PIN_BOOST, false, false, 0};
-
 String command = "";
 
 // ---------- pages kept in this file ----------
@@ -189,15 +178,6 @@ float wrap180(float a) {
   while (a > 180.0f) a -= 360.0f;
   while (a < -180.0f) a += 360.0f;
   return a;
-}
-
-void updateButton(Button &b, unsigned long now) {
-  bool raw = digitalRead(b.pin) == LOW;  // pull-up: pressed reads LOW
-  if (raw != b.lastRaw) {
-    b.lastRaw = raw;
-    b.changedAt = now;
-  }
-  if (now - b.changedAt >= DEBOUNCE_MS) b.stable = raw;
 }
 
 void updateLed(unsigned long now) {
@@ -483,10 +463,9 @@ void sample(float dt) {
 }
 
 void sendOrientation() {
-  int buttons = (startButton.stable ? 1 : 0) | (boostButton.stable ? 2 : 0);
   // While re-calibrating, keep sending the last angles so the game keeps its connection.
   char line[40];
-  int n = snprintf(line, sizeof(line), "$O,%.1f,%.1f,%d", wrap180(roll * ROLL_SIGN), wrap180(pitch * PITCH_SIGN), buttons);
+  int n = snprintf(line, sizeof(line), "$O,%.1f,%.1f", wrap180(roll * ROLL_SIGN), wrap180(pitch * PITCH_SIGN));
   Serial.println(line);
   if (webSocket.connectedClients() > 0) webSocket.broadcastTXT((uint8_t *)line, n);
 }
@@ -495,8 +474,6 @@ void sendOrientation() {
 
 void setup() {
   Serial.begin(BAUD_RATE);
-  pinMode(PIN_START, INPUT_PULLUP);
-  pinMode(PIN_BOOST, INPUT_PULLUP);
   pinMode(PIN_LED, OUTPUT);
   Wire.begin(PIN_SDA, PIN_SCL);
   Wire.setClock(400000);
@@ -508,7 +485,7 @@ void setup() {
     startCalibration();
   } else {
     mode = SENSOR_MISSING;
-    Serial.println("# MPU6050 not found. Check VCC->3V3, GND, SDA->GPIO21, SCL->GPIO22, AD0->GND.");
+    Serial.println("# MPU6050 not found. Check VCC->3V3, GND->GND, SDA->GPIO21, SCL->GPIO22.");
   }
   startHotspot();
   lastSampleUs = micros();
@@ -518,8 +495,6 @@ void loop() {
   unsigned long nowMs = millis();
   serviceWifi(nowMs);
   readCommands();
-  updateButton(startButton, nowMs);
-  updateButton(boostButton, nowMs);
   updateLed(nowMs);
 
   if (mode == SENSOR_MISSING) {

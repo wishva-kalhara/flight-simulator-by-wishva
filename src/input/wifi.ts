@@ -2,7 +2,7 @@ import type { WebSerial, WebSerialPort } from './tilt';
 
 /**
  * The controller over Wi-Fi. The controller opens its own Wi-Fi hotspot and serves this game from it
- * (PRD §7.9). It runs a WebSocket server on port 81 and sends the same "$O,roll,pitch,buttons" lines
+ * (PRD §7.9). It runs a WebSocket server on port 81 and sends the same "$O,roll,pitch" lines
  * it sends over USB, one line per message. This file wraps that socket so it looks like a serial
  * port to TiltInput: a stream of bytes to read, and one to write to.
  */

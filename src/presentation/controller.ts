@@ -32,7 +32,6 @@ export function createController(): TiltInput {
       useController.getState().setInfo(info);
       syncControllerLost();
     },
-    onHold: () => recalibrate(),
   });
   controller.autoReconnect = isTiltSource(useSettings.getState().inputSource);
   // Choosing the controller in Settings, or going back to the keyboard, changes what the run needs.

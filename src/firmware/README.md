@@ -18,16 +18,18 @@ This folder holds the program that runs on the ESP32. It reads the gyroscope, wo
 
 ## 2. Wire it up
 
-Follow the table in PRD §7.3. In short:
+You need only two parts: the **ESP32 dev board** and the **GY-521** (MPU6050) board, joined by **4 wires** (PRD §7.3):
 
-| Part | ESP32 pin |
+| GY-521 pin | ESP32 pin |
 |---|---|
-| MPU6050 VCC / GND | 3V3 / GND |
-| MPU6050 SDA / SCL | GPIO 21 / GPIO 22 |
-| MPU6050 AD0 | GND |
-| Start button | GPIO 18 and GND |
-| Boost button | GPIO 19 and GND |
-| LED | GPIO 23 → 220 Ω → LED long leg; LED short leg → GND |
+| VCC | 3V3 |
+| GND | GND |
+| SCL | GPIO 22 |
+| SDA | GPIO 21 |
+
+Leave the GY-521's other pins (XDA, XCL, AD0, INT) unconnected. AD0 has a pull-down on the board, so the sensor answers at address 0x68.
+
+There are no buttons to wire: you start, resume and recalibrate with the game's on-screen buttons. The status light is the **blue LED built into the ESP32 board** (GPIO 2), so there is no LED to wire either.
 
 Mount the sensor flat, components facing up, with the **X arrow printed on the board pointing to the front** of your controller (where the plane's nose would be).
 
@@ -53,23 +55,22 @@ If you skip step 1, the controller still works over USB, and its Wi-Fi page says
 1. Open **Tools → Serial Monitor**, set it to **115200 baud**.
 2. Keep the controller still. You should see:
    ```
-   # Flight Simulator by Wishva controller, firmware 0.3.0
+   # Flight Simulator by Wishva controller, firmware 0.4.0
    # Calibrating the gyro: keep the controller still for 2 seconds
    # Wi-Fi hotspot "Flight Controller 3F2A" is on (no password). Join it, and the game opens at http://192.168.4.1
    # Gyro bias 0.53, -1.20 deg/s. Streaming.
-   $O,0.4,-0.8,0
-   $O,0.4,-0.8,0
+   $O,0.4,-0.8
+   $O,0.4,-0.8
    ```
 3. Tilt it right: the first number (roll) goes **positive**. Tilt the front up: the second number (pitch) goes **positive**. If one goes the wrong way, change `ROLL_SIGN` or `PITCH_SIGN` to `-1.0f` at the top of the sketch and upload again.
-4. Press Start: the last number becomes `1`. Press Boost: `2`. Both: `3`.
-5. Type `PING` in the Serial Monitor's box and press Enter: it answers `$PONG,0.3.0`.
-6. **Close the Serial Monitor** before opening the game. Only one program can use the port at a time.
+4. Type `PING` in the Serial Monitor's box and press Enter: it answers `$PONG,0.4.0`.
+5. **Close the Serial Monitor** before opening the game. Only one program can use the port at a time.
 
 ## 5. Play: switch on, connect, play
 
 The board only needs power: a USB phone charger or a power bank is fine. No computer, no router, no internet.
 
-1. **Switch the controller on.** Keep it still for 2 seconds while the LED blinks fast; solid means ready.
+1. **Switch the controller on.** Keep it still for 2 seconds while the board's blue LED blinks fast; solid means ready.
 2. On a phone, tablet or laptop, open the **Wi-Fi settings** and join **Flight Controller** followed by 4 letters or digits (e.g. `Flight Controller 3F2A`; each board has its own). It has no password.
 3. A page opens by itself, saying you are connected to the controller. Tap **Play**.
 4. The game finds the controller on its own. Hold it the way you like, press **Calibrate**, then **Fly with controller**.
@@ -94,15 +95,19 @@ The computer can also use the Wi-Fi link: join the controller's Wi-Fi and choose
 
 ## In game
 
-Tilt to bank and pitch · **Start** tap = play / confirm · **Start** held for 1 s = "this pose is level" · **Boost** held = boost.
+Tilt to bank and pitch. Everything else is on screen: tap **Play**, **Resume** or **Play again** (or press Enter on a keyboard). To make the pose you are holding "level" again, pause and tap **Recalibrate controller** (or press C).
+
+The plane speeds up by itself as you pass rings; there is no boost.
 
 ## LED
 
-| LED | Meaning |
+The light is the small blue LED on the ESP32 board (GPIO 2). The red LED next to it is the power light and is always on.
+
+| Blue LED | Meaning |
 |---|---|
 | Fast blink | Measuring the gyro: keep still for 2 s |
 | Solid on | Ready: the hotspot is on and tilt data is going out |
-| Slow blink | Sensor not found: check the four MPU6050 wires |
+| Slow blink | Sensor not found: check the four GY-521 wires |
 | Off | No power, or the sketch isn't uploaded |
 
 ## Troubleshooting
@@ -125,15 +130,17 @@ Tilt to bank and pitch · **Start** tap = play / confirm · **Start** held for 1
 | Game says browsers block `ws://` | The game page is on `https://`. Open `http://192.168.4.1`, or use `http://localhost:3000` with USB |
 | Wi-Fi play feels laggy | Keep within a few metres of the controller; turn off mobile data so the device stays on its Wi-Fi. USB is always the fastest |
 
-## Protocol (v1)
+## Protocol (v2)
 
 Device → browser, one line about every 16 ms, at 115200 baud over USB and as one WebSocket text message per line over Wi-Fi (`ws://192.168.4.1:81/`):
 
 ```
-$O,<roll_deg>,<pitch_deg>,<buttons>     buttons: bit 0 = Start, bit 1 = Boost
+$O,<roll_deg>,<pitch_deg>               e.g. $O,-12.5,4.0
 $PONG,<firmware_version>                answer to PING
 # any text                              notes for people; the game ignores lines without "$"
 ```
+
+Firmware 0.3.0 and older added a `,<buttons>` field; the game still accepts it and ignores it.
 
 Browser → device: `PING` (who are you?) and `CAL` (measure the gyro bias again, keep still for 2 s), over either link.
 

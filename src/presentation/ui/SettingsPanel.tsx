@@ -190,13 +190,10 @@ export function SettingsPanel() {
                     <b>Tilt</b> bank &amp; pitch
                   </span>
                   <span>
-                    <b>Boost</b> hold to boost
+                    <b>Play / Resume</b> the on-screen buttons
                   </span>
                   <span>
-                    <b>Start</b> tap to play
-                  </span>
-                  <span>
-                    <b>Start</b> hold 1 s: this pose is level
+                    <b>Recalibrate</b> in the pause menu, or C
                   </span>
                 </div>
               </section>
@@ -209,9 +206,6 @@ export function SettingsPanel() {
                 </span>
                 <span>
                   <b>W / S</b> or ↑ / ↓ pitch
-                </span>
-                <span>
-                  <b>Space</b> boost
                 </span>
                 <span>
                   <b>Enter</b> start

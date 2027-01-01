@@ -27,12 +27,6 @@ export const FLIGHT = {
   startAltitude: 45,
 } as const;
 
-export const BOOST = {
-  factor: 1.6,
-  duration: 1.5,
-  cooldown: 5,
-} as const;
-
 export const RINGS = {
   /** Rings that always exist ahead of the plane. */
   ahead: 6,

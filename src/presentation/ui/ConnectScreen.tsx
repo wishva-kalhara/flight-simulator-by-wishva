@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { BUTTON_BOOST, BUTTON_START, mapTilt, wrapDegrees } from '@/input/serialProtocol';
+import { mapTilt, wrapDegrees } from '@/input/serialProtocol';
 import { blockedByHttps, CONTROLLER_HOST, HOTSPOT_NAME, servedByController } from '@/input/wifi';
 import { chooseLink, recalibrate, syncControllerLost, switchToKeyboard } from '@/presentation/controller';
 import { runtime } from '@/presentation/scene/runtime';
@@ -34,8 +34,6 @@ function TiltPreview() {
   const pitchText = useRef<HTMLSpanElement>(null);
   const rollBar = useRef<HTMLDivElement>(null);
   const pitchBar = useRef<HTMLDivElement>(null);
-  const startChip = useRef<HTMLSpanElement>(null);
-  const boostChip = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
     let frame = 0;
@@ -63,8 +61,6 @@ function TiltPreview() {
       };
       bar(rollBar.current, rollIn);
       bar(pitchBar.current, pitchIn);
-      startChip.current?.classList.toggle('on', live && (raw.buttons & BUTTON_START) !== 0);
-      boostChip.current?.classList.toggle('on', live && (raw.buttons & BUTTON_BOOST) !== 0);
     };
     draw();
     return () => cancelAnimationFrame(frame);
@@ -99,18 +95,7 @@ function TiltPreview() {
           </div>
         </div>
       </div>
-      <div className="stack-8">
-        <span className="label">BUTTON TEST · PRESS EACH ONE</span>
-        <div className="button-test">
-          <span className="test-chip" ref={startChip}>
-            Start · GPIO18
-          </span>
-          <span className="test-chip" ref={boostChip}>
-            Boost · GPIO19
-          </span>
-        </div>
-        <span className="small dim">Hold Start for 1 second to recalibrate while flying.</span>
-      </div>
+      <span className="small dim">To level it again while flying, pause and press Recalibrate (or C).</span>
     </>
   );
 }

@@ -15,10 +15,9 @@ const LEFT = ['KeyA', 'ArrowLeft'];
 const RIGHT = ['KeyD', 'ArrowRight'];
 const FORWARD = ['KeyW', 'ArrowUp'];
 const BACK = ['KeyS', 'ArrowDown'];
-const BOOST = ['Space'];
 const START = ['Enter', 'NumpadEnter'];
 /** Keys the game uses, so the page doesn't scroll when they are pressed. */
-const GAME_KEYS = new Set([...LEFT, ...RIGHT, ...FORWARD, ...BACK, ...BOOST]);
+const GAME_KEYS = new Set([...LEFT, ...RIGHT, ...FORWARD, ...BACK]);
 
 export interface KeyboardOptions {
   /** false (default): S / ↓ pulls the nose up, like a flight stick. true: W / ↑ is nose up. */
@@ -95,7 +94,6 @@ export class KeyboardInput implements InputSource {
     return {
       roll: clamp(this.roll * k, -1, 1),
       pitch: clamp(this.pitch * k, -1, 1),
-      boost: this.any(BOOST),
       start,
     };
   }

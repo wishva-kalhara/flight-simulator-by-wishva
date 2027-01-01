@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { BOOST, FLIGHT } from './config';
-import { boostMeter, createPlane, currentSpeed, speedForRings, stepPlane } from './flight';
+import { FLIGHT } from './config';
+import { createPlane, speedForRings, stepPlane } from './flight';
 import { DEG } from './math';
 import { NEUTRAL_CONTROL, type ControlState } from '@/input/types';
 
@@ -48,18 +48,6 @@ describe('flight model', () => {
     p.position.y = FLIGHT.ceiling + 30;
     fly({ pitch: 0.2 }, 1, p);
     expect(p.pitch).toBeLessThan(0);
-  });
-
-  it('boosts 1.6× for 1.5 s, then cools down for 5 s', () => {
-    const p = fly({ boost: true }, 0.1);
-    expect(currentSpeed(p)).toBeCloseTo(FLIGHT.baseSpeed * BOOST.factor, 6);
-    fly({ boost: true }, BOOST.duration, p);
-    expect(currentSpeed(p)).toBe(FLIGHT.baseSpeed);
-    expect(boostMeter(p)).toBeLessThan(1);
-    fly({ boost: true }, BOOST.cooldown - 0.5, p);
-    expect(currentSpeed(p)).toBe(FLIGHT.baseSpeed); // still cooling down
-    fly({ boost: true }, 1, p);
-    expect(currentSpeed(p)).toBeGreaterThan(FLIGHT.baseSpeed); // ready again and boosting
   });
 
   it('ramps speed 2% per ring up to 1.8×', () => {

@@ -13,9 +13,6 @@ export interface HudState {
   misses: number;
   speedKmh: number;
   pace: number;
-  boost: number;
-  boostState: 'ready' | 'boosting' | 'recharging';
-  boostSecondsLeft: number;
 }
 
 export interface RunSummary {
@@ -82,9 +79,6 @@ export const EMPTY_HUD: HudState = {
   misses: 0,
   speedKmh: 0,
   pace: 1,
-  boost: 1,
-  boostState: 'ready',
-  boostSecondsLeft: 0,
 };
 
 const blurFocus = () => {

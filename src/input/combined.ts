@@ -2,8 +2,7 @@ import type { ControlState, InputSource, InputStatus } from './types';
 
 /**
  * The input the game reads: the keyboard, or the tilt controller when it is chosen and streaming.
- * With the controller, the keyboard still works for Enter (start) and Space (boost),
- * so a player can always get through the menus.
+ * The controller only tilts; Enter on the keyboard and the on-screen buttons start and resume a run.
  */
 export function combineInputs(
   keyboard: InputSource,
@@ -25,7 +24,7 @@ export function combineInputs(
       const k = keyboard.read();
       const c = controller.read();
       if (!active()) return k;
-      return { roll: c.roll, pitch: c.pitch, boost: c.boost || k.boost, start: c.start || k.start };
+      return { roll: c.roll, pitch: c.pitch, start: k.start };
     },
   };
 }

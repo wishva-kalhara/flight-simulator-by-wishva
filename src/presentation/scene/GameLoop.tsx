@@ -4,7 +4,7 @@ import { useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { autopilot } from '@/game/autopilot';
 import { FLIGHT } from '@/game/config';
-import { boostMeter, currentSpeed, isBoosting } from '@/game/flight';
+import { currentSpeed } from '@/game/flight';
 import { accuracy, multiplierFor, ringsToNextMultiplier } from '@/game/scoring';
 import { createSession, nextRing, stepSession, type GameEvent, type GameSession } from '@/game/session';
 import { NEUTRAL_CONTROL } from '@/input/types';
@@ -27,9 +27,6 @@ const hudFor = (s: GameSession): HudState => {
     misses: s.score.misses,
     speedKmh: Math.round(currentSpeed(p) * 3.6),
     pace: p.baseSpeed / FLIGHT.baseSpeed,
-    boost: boostMeter(p),
-    boostState: isBoosting(p) ? 'boosting' : p.boostCooldown > 0 ? 'recharging' : 'ready',
-    boostSecondsLeft: Math.ceil(p.boostCooldown),
   };
 };
 
@@ -57,7 +54,6 @@ export function GameLoop() {
   const lastRunId = useRef(useGame.getState().runId);
   const lastPhase = useRef<Phase>(useGame.getState().phase);
   const hudTimer = useRef(0);
-  const wasBoosting = useRef(false);
 
   useFrame((_, dt) => {
     const g = useGame.getState();
@@ -70,7 +66,6 @@ export function GameLoop() {
       lastRunId.current = g.runId;
       runtime.session = createSession(newSeed());
       runtime.crash = null;
-      wasBoosting.current = false;
       hudTimer.current = HUD_INTERVAL;
     } else if (g.phase === 'title' && lastPhase.current !== 'title') {
       // Back on the title screen: the autopilot gets a fresh flight.
@@ -120,10 +115,6 @@ export function GameLoop() {
             runtime.crash = { position: { ...s.plane.position }, age: 0 };
           }
         }
-        const boosting = isBoosting(s.plane);
-        if (boosting && !wasBoosting.current) sfx.boost();
-        wasBoosting.current = boosting;
-
         hudTimer.current += dt;
         if (hudTimer.current >= HUD_INTERVAL || s.over) {
           hudTimer.current = 0;

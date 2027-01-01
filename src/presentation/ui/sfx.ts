@@ -69,7 +69,6 @@ export const sfx = {
     if (perfect) tone(1320, 0.14, 0.24, 'sine', 0.18);
   },
   miss: () => tone(220, 0, 0.35, 'sawtooth', 0.12, 110),
-  boost: () => noise(0.7, 0.35, 400, 2400),
   crash: () => {
     noise(0.9, 0.6, 1200, 120);
     tone(120, 0, 0.6, 'square', 0.12, 40);

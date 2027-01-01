@@ -5,8 +5,6 @@ import { runtime } from '@/presentation/scene/runtime';
 import { useGame } from '@/presentation/store/game';
 import { formatScore } from './format';
 import { useInputBadge } from './InputBadge';
-import { useSettings } from '@/presentation/store/settings';
-import { isTiltSource } from '@/input/types';
 
 const MissIcon = ({ used }: { used: boolean }) =>
   used ? (
@@ -25,12 +23,9 @@ export function Hud() {
   const popup = useGame((s) => s.popup);
   const pause = useGame((s) => s.pause);
   const badge = useInputBadge();
-  const tilt = useSettings((s) => isTiltSource(s.inputSource));
 
   const streakText =
     hud.ringsToNext > 0 ? `Streak ${hud.streak} · ${hud.ringsToNext} to ×${hud.multiplier + 1}` : `Streak ${hud.streak} · max multiplier`;
-  const boostText =
-    hud.boostState === 'ready' ? `${tilt ? 'Boost' : 'Space'} · ready` : hud.boostState === 'boosting' ? 'Boosting' : `Recharging · ${hud.boostSecondsLeft} s`;
 
   return (
     <>
@@ -102,16 +97,6 @@ export function Hud() {
       <div className="panel-sm hud-speed">
         <span className="num-40">{hud.speedKmh}</span>
         <span className="muted">km/h · ×{hud.pace.toFixed(2)} pace</span>
-      </div>
-
-      <div className="panel-sm hud-boost">
-        <div className="row-between">
-          <span className="label">BOOST</span>
-          <span className={`boost-state ${hud.boostState}`}>{boostText}</span>
-        </div>
-        <div className="meter" role="meter" aria-label="Boost" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(hud.boost * 100)}>
-          <div className={`meter-fill ${hud.boostState}`} style={{ width: `${Math.round(hud.boost * 100)}%` }} />
-        </div>
       </div>
     </>
   );

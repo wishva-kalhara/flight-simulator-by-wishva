@@ -9,16 +9,16 @@ import type { ControlState } from '@/input/types';
  * ahead on it. The title screen uses it to fly the plane in the background, and the tests use it to
  * prove that every ring the spawner places can really be flown through.
  */
-export const autopilot = (plane: PlaneState, ring: Ring, boost = false): ControlState => {
+export const autopilot = (plane: PlaneState, ring: Ring): ControlState => {
   // Nearest point on the approach line, then look ahead along it (~0.9 s of flight).
   const along = dot(sub(plane.position, ring.center), ring.normal);
   const lookahead = Math.max(25, currentSpeed(plane) * 0.9);
   const target: Vec3 = add(ring.center, scale(ring.normal, Math.min(along + lookahead, lookahead)));
-  return steerToward(plane, target, boost);
+  return steerToward(plane, target);
 };
 
 /** Steers straight at a point. */
-export const steerToward = (plane: PlaneState, target: Vec3, boost = false): ControlState => {
+export const steerToward = (plane: PlaneState, target: Vec3): ControlState => {
   const toTarget = sub(target, plane.position);
   const headingError = wrapAngle(headingOf(toTarget) - plane.heading);
   const horizontal = Math.hypot(toTarget.x, toTarget.z);
@@ -26,7 +26,6 @@ export const steerToward = (plane: PlaneState, target: Vec3, boost = false): Con
   return {
     roll: clamp(headingError * 2.5 - plane.bank * 0.3, -1, 1),
     pitch: clamp(pitchError * 3, -1, 1),
-    boost,
     start: false,
   };
 };

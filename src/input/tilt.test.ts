@@ -60,14 +60,12 @@ function setup(over: { invertPitch?: boolean; offsets?: { roll: number; pitch: n
   let t = 1000;
   const port = new FakePort();
   const serial = new FakeSerial(port);
-  const onHold = vi.fn();
   const onInfo = vi.fn();
   const input = new TiltInput({
     serial,
     now: () => t,
     mapping: () => ({ deadZone: 3, maxTilt: 35, sensitivity: 1, invertPitch: over.invertPitch ?? false }),
     offsets: () => over.offsets ?? { roll: 0, pitch: 0 },
-    onHold,
     onInfo,
   });
   current = input;
@@ -75,7 +73,6 @@ function setup(over: { invertPitch?: boolean; offsets?: { roll: number; pitch: n
     input,
     port,
     serial,
-    onHold,
     onInfo,
     advance: (ms: number) => void (t += ms),
   };
@@ -95,8 +92,8 @@ describe('TiltInput', () => {
     expect(s.input.status).toBe('connected');
     expect(s.input.info).toMatchObject({ port: 'CP210x', signal: 'waiting' });
 
-    await packet(s, '$O,-12.5,4.0,0');
-    expect(s.input.raw()).toEqual({ roll: -12.5, pitch: 4, buttons: 0 });
+    await packet(s, '$O,-12.5,4.0');
+    expect(s.input.raw()).toEqual({ roll: -12.5, pitch: 4 });
     expect(s.input.isLive()).toBe(true);
 
     await packet(s, '$PONG,0.1.0');
@@ -118,7 +115,7 @@ describe('TiltInput', () => {
     await s.input.connect();
     s.input.read();
     for (let i = 0; i < 30; i++) {
-      await packet(s, '$O,40.0,-37.0,0');
+      await packet(s, '$O,40.0,-37.0');
       s.input.read();
     }
     const c = s.input.read();
@@ -131,7 +128,7 @@ describe('TiltInput', () => {
     await s.input.connect();
     s.input.read();
     for (let i = 0; i < 30; i++) {
-      await packet(s, '$O,0,35.0,0');
+      await packet(s, '$O,0,35.0');
       s.input.read();
     }
     expect(s.input.read().pitch).toBeCloseTo(-1, 2);
@@ -140,34 +137,25 @@ describe('TiltInput', () => {
   it('goes neutral when packets stop', async () => {
     const s = setup();
     await s.input.connect();
-    await packet(s, '$O,30,0,2');
-    expect(s.input.read().boost).toBe(true);
+    await packet(s, '$O,30,0');
+    expect(s.input.isLive()).toBe(true);
     s.advance(SIGNAL_LOST_MS + 50);
     expect(s.input.info.signal).toBe('lost');
     expect(s.input.read()).toEqual(NEUTRAL_CONTROL);
   });
 
-  it('reports a Start tap once, and a 1 s hold as recalibrate', async () => {
+  it('never reports start: the controller has no buttons', async () => {
     const s = setup();
     await s.input.connect();
     await packet(s, '$O,0,0,1');
-    await packet(s, '$O,0,0,0');
-    expect(s.input.read().start).toBe(true);
-    expect(s.input.read().start).toBe(false);
-
-    await packet(s, '$O,0,0,1');
-    s.advance(1000);
-    await packet(s, '$O,0,0,1');
-    expect(s.onHold).toHaveBeenCalledTimes(1);
-    await packet(s, '$O,0,0,0');
     expect(s.input.read().start).toBe(false);
   });
 
   it('averages recent samples for the neutral pose', async () => {
     const s = setup();
     await s.input.connect();
-    await packet(s, '$O,2.0,-1.0,0');
-    await packet(s, '$O,4.0,-3.0,0');
+    await packet(s, '$O,2.0,-1.0');
+    await packet(s, '$O,4.0,-3.0');
     expect(s.input.neutralPose()).toEqual({ roll: 3, pitch: -2 });
   });
 
@@ -181,7 +169,7 @@ describe('TiltInput', () => {
   it('notices an unplug and reconnects when the port comes back', async () => {
     const s = setup();
     await s.input.connect();
-    await packet(s, '$O,0,0,0');
+    await packet(s, '$O,0,0');
     s.port.unplug();
     s.serial.fire('disconnect');
     await flush();
@@ -233,9 +221,9 @@ describe('combineInputs', () => {
     expect(both.id).toBe('serial');
   });
 
-  it('keeps Enter and Space working alongside the controller', () => {
-    const k = source('keyboard', { start: true, boost: true });
+  it('keeps Enter working alongside the controller', () => {
+    const k = source('keyboard', { start: true });
     const c = source('serial', { pitch: 0.3 });
-    expect(combineInputs(k, c, () => true).read()).toEqual({ roll: 0, pitch: 0.3, boost: true, start: true });
+    expect(combineInputs(k, c, () => true).read()).toEqual({ roll: 0, pitch: 0.3, start: true });
   });
 });

@@ -7,14 +7,13 @@ import { NEUTRAL_CONTROL } from '@/input/types';
 const DT = 1 / 60;
 
 /** Lets the autopilot fly the session until `rings` rings are judged or the run ends. */
-const flyWithAutopilot = (seed: number, rings: number, boostEvery = 0) => {
+const flyWithAutopilot = (seed: number, rings: number) => {
   const s = createSession(seed);
   const events: GameEvent[] = [];
   let steps = 0;
   while (!s.over && s.score.ringsPassed + s.score.misses < rings && steps < 60 * 60 * 10) {
     const target = nextRing(s)!;
-    const boost = boostEvery > 0 && steps % boostEvery === 0;
-    events.push(...stepSession(s, autopilot(s.plane, target, boost), DT));
+    events.push(...stepSession(s, autopilot(s.plane, target), DT));
     steps++;
   }
   return { s, events };
@@ -35,19 +34,6 @@ describe('game session', () => {
       expect({ seed, misses: s.score.misses, over: s.over }).toEqual({ seed, misses: 0, over: false });
       expect(s.score.ringsPassed).toBe(60);
     }
-  });
-
-  it('boosting into turns is a risk, but most rings are still taken when boosting non-stop', () => {
-    // Boost makes the plane 1.6x faster with the same turn rate, so a sharp turn taken at full boost
-    // can be missed. Without boost every ring is reachable (test above).
-    let passed = 0;
-    let missed = 0;
-    for (let seed = 100; seed <= 110; seed++) {
-      const { s } = flyWithAutopilot(seed, 60, 30);
-      passed += s.score.ringsPassed;
-      missed += s.score.misses;
-    }
-    expect(passed / (passed + missed)).toBeGreaterThan(0.9);
   });
 
   it('flying straight on misses rings until the third miss ends the run', () => {
