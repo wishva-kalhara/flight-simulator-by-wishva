@@ -1,9 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 880" width="1120" height="880" font-family="Inter, Segoe UI, Arial, sans-serif">
-  <title>Omni Flight controller schematic (Phase 2): ESP32 DevKit V1, GY-521 MPU6050, two buttons, status LED</title>
+  <title>Flight Simulator by Wishva controller schematic (Phase 2): ESP32 DevKit V1, GY-521 MPU6050, two buttons, status LED</title>
   <rect width="1120" height="880" fill="#FFFFFF"/>
 
   <!-- Title -->
-  <text x="80" y="58" font-size="26" font-weight="700" fill="#111">Omni Flight — controller schematic (Phase 2)</text>
+  <text x="80" y="58" font-size="26" font-weight="700" fill="#111">Flight Simulator by Wishva — controller schematic (Phase 2)</text>
   <text x="80" y="86" font-size="14" fill="#555">ESP32 DevKit V1 + GY-521 (MPU6050) over I²C · 2 push buttons · status LED · USB to PC.</text>
   <text x="80" y="106" font-size="14" fill="#555">Pins are drawn in a logical order, not board order: match them by the labels printed on your board.</text>
 

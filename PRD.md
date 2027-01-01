@@ -1,4 +1,4 @@
-# PRD — Omni Flight (working title)
+# PRD — Flight Simulator by Wishva
 
 | | |
 |---|---|
@@ -11,7 +11,7 @@
 
 ## 1. Summary
 
-Omni Flight is a small arcade flight game that runs in the browser. The plane always flies forward. The player steers it through glowing rings placed at random ahead of it. Each ring you pass through scores points, and three missed rings end the run.
+Flight Simulator by Wishva is a small arcade flight game that runs in the browser. The plane always flies forward. The player steers it through glowing rings placed at random ahead of it. Each ring you pass through scores points, and three missed rings end the run.
 
 The project is also a learning vehicle for hardware. In Phase 2 the keyboard is joined by a **handheld motion controller** built from an **ESP32** microcontroller and an **MPU6050 gyroscope/accelerometer**. You tilt the controller to bank and climb the plane.
 
@@ -326,7 +326,7 @@ Optional light smoothing (exponential, about 50 ms) removes hand jitter.
 
 | Deliverable | Format | Location |
 |---|---|---|
-| UI mockups for the 6 screens (§5) | Clickable design canvas (one artboard per screen, linked in the screen flow) | [Omni Flight — UI mockups](https://claude.ai/artifact/MVcqe6sXbSjoJHTT3gEat1) (private until shared). Source copies are in `docs/mockups/*.dc.html`; the background scene is `docs/mockups/assets/scene.svg`. |
+| UI mockups for the 6 screens (§5) | Clickable design canvas (one artboard per screen, linked in the screen flow) | [Flight Simulator by Wishva — UI mockups](https://claude.ai/artifact/MVcqe6sXbSjoJHTT3gEat1) (private until shared). Source copies are in `docs/mockups/*.dc.html`; the background scene is `docs/mockups/assets/scene.svg`. |
 | Circuit schematic | SVG | [`docs/schematic.svg`](docs/schematic.svg) |
 | Wiring table | Markdown (this document, §7.3) | `PRD.md` |
 

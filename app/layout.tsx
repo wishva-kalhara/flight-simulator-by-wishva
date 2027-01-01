@@ -6,7 +6,7 @@ const inter = Inter({ subsets: ['latin'], weight: ['400', '500', '600'], variabl
 const grotesk = Space_Grotesk({ subsets: ['latin'], weight: ['500', '700'], variable: '--font-grotesk' });
 
 export const metadata: Metadata = {
-  title: 'Omni Flight',
+  title: 'Flight Simulator by Wishva',
   description: 'An arcade flight game: keep flying and thread your plane through the rings.',
 };
 
