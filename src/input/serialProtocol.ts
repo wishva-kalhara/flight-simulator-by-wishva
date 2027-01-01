@@ -1,12 +1,14 @@
 import { clamp } from '@/game/math';
+import type { Vec3 } from './mount';
 
 /**
  * Serial protocol v2 between the ESP32 controller and the browser (PRD §7.6).
  * The controller is just the ESP32 and the GY-521 (MPU6050): it sends tilt, no buttons.
  *
  * Device → browser, about 60 times a second:
- *   $O,<roll_deg>,<pitch_deg>\n     e.g. "$O,-12.5,4.0"
- *   (firmware 0.3 and older add a ",<buttons>" field; it is accepted and ignored)
+ *   $O,<roll_deg>,<pitch_deg>,<ux>,<uy>,<uz>\n     e.g. "$O,-12.5,4.0,0.070,-0.216,0.974"
+ *   ux, uy, uz (firmware 0.6 and newer): which way is up, as a unit vector in the sensor's axes.
+ *   Firmware 0.5 sends only roll and pitch; 0.3 and older add a ",<buttons>" field, which is ignored.
  * Device → browser, in reply to PING:
  *   $PONG,<firmware_version>\n
  * Browser → device:
@@ -18,7 +20,7 @@ import { clamp } from '@/game/math';
 export const BAUD_RATE = 115200;
 
 export type Packet =
-  | { type: 'orientation'; roll: number; pitch: number }
+  | { type: 'orientation'; roll: number; pitch: number; up?: Vec3 }
   | { type: 'pong'; firmware: string };
 
 const NUMBER = /^-?\d+(\.\d+)?$/;
@@ -28,6 +30,14 @@ export function parseLine(raw: string): Packet | null {
   const line = raw.trim();
   if (!line.startsWith('$')) return null;
   const parts = line.slice(1).split(',');
+  if (parts[0] === 'O' && parts.length === 6) {
+    const values = parts.slice(1).map((v) => (NUMBER.test(v) ? Number(v) : NaN));
+    if (values.some((v) => Number.isNaN(v))) return null;
+    const [roll, pitch, ux, uy, uz] = values;
+    if (Math.abs(roll) > 180 || Math.abs(pitch) > 180) return null;
+    if ([ux, uy, uz].some((v) => Math.abs(v) > 1.5)) return null;
+    return { type: 'orientation', roll, pitch, up: [ux, uy, uz] };
+  }
   if (parts[0] === 'O' && (parts.length === 3 || parts.length === 4)) {
     const [, r, p, b] = parts;
     if (!NUMBER.test(r) || !NUMBER.test(p) || (b !== undefined && !/^\d+$/.test(b))) return null;

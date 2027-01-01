@@ -1,8 +1,7 @@
-// Flight Simulator by Wishva: ESP32 or ESP8266 (NodeMCU) + MPU6050 tilt controller, firmware 0.5.0
+// Flight Simulator by Wishva: ESP32 or ESP8266 (NodeMCU) + MPU6050 tilt controller, firmware 0.6.0
 //
 // Switch on, connect, play. The controller opens its own Wi-Fi hotspot "Wishva's Flight Simulator"
-// (the last 4 characters come from the board, so two controllers never share a name). A phone,
-// tablet or laptop that joins it is sent straight to the game, which this board serves itself:
+// (every controller has this same name). A phone, tablet or laptop that joins it is sent straight to the game, which this board serves itself:
 //
 //   http://192.168.4.1/        the game (made by `npm run pack:controller`: inside the firmware on
 //                              an ESP32, in the board's file storage (LittleFS) on an ESP8266)
@@ -14,13 +13,15 @@
 //
 // The same lines go out over USB too (115200 baud), for development with `npm run dev`:
 //
-//   $O,<roll>,<pitch>      e.g.  $O,-12.5,4.0
+//   $O,<roll>,<pitch>,<ux>,<uy>,<uz>      e.g.  $O,-12.5,4.0,0.070,-0.216,0.974
 //
-// roll  > 0 : right side down          pitch > 0 : nose (front) up
+// roll  > 0 : right side down          pitch > 0 : nose (front) up   (for a flat sensor, X to the front)
+// ux, uy, uz: which way is up, as a unit vector in the sensor's own axes. The game uses it to learn
+// how the sensor sits in the case (Connect screen -> Set up axes), so it can be mounted any way round.
 // There are no buttons: the player starts, pauses and recalibrates with the game's on-screen buttons.
 //
 // The game may send (over USB or Wi-Fi):
-//   PING        -> the board answers "$PONG,0.5.0"
+//   PING        -> the board answers "$PONG,0.6.0"
 //   CAL         -> the board measures the gyro bias again (keep it still for 2 s)
 //
 // Lines starting with "#" are notes for you in the Serial Monitor; the game ignores them.
@@ -58,6 +59,7 @@ typedef WebServer GameWebServer;
 // How the board is mounted. The default: the chip's printed X arrow points to the front
 // (the "nose") and the components face up. If tilting right makes the plane bank left,
 // change ROLL_SIGN to -1. If tilting the front up makes it dive, change PITCH_SIGN to -1.
+// Easier: mount it any way round and use "Set up axes" on the game's Connect screen.
 const float ROLL_SIGN = 1.0f;
 const float PITCH_SIGN = 1.0f;
 
@@ -68,7 +70,7 @@ const char *HOTSPOT_NAME = "Wishva's Flight Simulator";  // at most 32 character
 const int HOTSPOT_CHANNEL = 6;
 const int HOTSPOT_MAX_DEVICES = 4;
 
-const char *FIRMWARE_VERSION = "0.5.0";
+const char *FIRMWARE_VERSION = "0.6.0";
 const long BAUD_RATE = 115200;
 
 #if defined(ESP8266)
@@ -148,13 +150,13 @@ char hotspotSsid[33];
 enum Mode { SENSOR_MISSING, CALIBRATING, STREAMING };
 Mode mode = SENSOR_MISSING;
 
-float roll = 0, pitch = 0;          // filtered angles, degrees
-float biasX = 0, biasY = 0;         // gyro zero offsets, deg/s
-bool anglesReady = false;           // false until the first accelerometer reading seeds the angles
+float ux = 0, uy = 0, uz = 1;       // filtered "up" direction in the sensor's axes (unit vector)
+float biasX = 0, biasY = 0, biasZ = 0;  // gyro zero offsets, deg/s
+bool anglesReady = false;           // false until the first accelerometer reading seeds the direction
 
 // Calibration running totals
 unsigned long calStart = 0;
-double calSumX = 0, calSumY = 0;
+double calSumX = 0, calSumY = 0, calSumZ = 0;
 long calCount = 0;
 
 unsigned long lastSampleUs = 0;
@@ -250,7 +252,7 @@ bool startSensor() {
 void startCalibration() {
   mode = CALIBRATING;
   calStart = millis();
-  calSumX = calSumY = 0;
+  calSumX = calSumY = calSumZ = 0;
   calCount = 0;
   Serial.println("# Calibrating the gyro: keep the controller still for 2 seconds");
 }
@@ -529,7 +531,17 @@ void readCommands() {
   }
 }
 
-// One sensor reading: update the calibration or the filtered angles.
+// Sets (x, y, z) to length 1. Returns false for a zero vector (free fall, or no reading).
+bool normalize(float &x, float &y, float &z) {
+  float n = sqrtf(x * x + y * y + z * z);
+  if (n < 1e-6f) return false;
+  x /= n;
+  y /= n;
+  z /= n;
+  return true;
+}
+
+// One sensor reading: update the calibration or the filtered "up" direction.
 void sample(float dt) {
   sensors_event_t a, g, temp;
   if (!mpu.getEvent(&a, &g, &temp)) return;
@@ -537,49 +549,70 @@ void sample(float dt) {
   // Adafruit gives acceleration in m/s^2 and rotation speed in rad/s.
   float gx = g.gyro.x * RAD_TO_DEGREES;
   float gy = g.gyro.y * RAD_TO_DEGREES;
+  float gz = g.gyro.z * RAD_TO_DEGREES;
 
-  // Angles from gravity alone: correct on average, but shaky when the hand moves.
-  float rollAccel = atan2f(a.acceleration.y, a.acceleration.z) * RAD_TO_DEGREES;
-  float pitchAccel =
-      atan2f(a.acceleration.x, sqrtf(a.acceleration.y * a.acceleration.y + a.acceleration.z * a.acceleration.z)) * RAD_TO_DEGREES;
+  // Up from gravity alone: correct on average, but shaky when the hand moves.
+  // (At rest the accelerometer reads +1 g pointing up.)
+  float ax = a.acceleration.x, ay = a.acceleration.y, az = a.acceleration.z;
+  bool accelOk = normalize(ax, ay, az);
 
   if (mode == CALIBRATING) {
     calSumX += gx;
     calSumY += gy;
+    calSumZ += gz;
     calCount++;
     if (millis() - calStart >= CALIBRATION_MS && calCount > 0) {
       biasX = calSumX / calCount;
       biasY = calSumY / calCount;
-      roll = rollAccel;
-      pitch = pitchAccel;
-      anglesReady = true;
+      biasZ = calSumZ / calCount;
+      if (accelOk) {
+        ux = ax;
+        uy = ay;
+        uz = az;
+        anglesReady = true;
+      }
       mode = STREAMING;
-      Serial.printf("# Gyro bias %.2f, %.2f deg/s. Streaming.\n", biasX, biasY);
+      Serial.printf("# Gyro bias %.2f, %.2f, %.2f deg/s. Streaming.\n", biasX, biasY, biasZ);
     }
     return;
   }
 
-  if (!anglesReady) {
-    roll = rollAccel;
-    pitch = pitchAccel;
+  if (!anglesReady && accelOk) {
+    ux = ax;
+    uy = ay;
+    uz = az;
     anglesReady = true;
   }
 
-  // Rotation about X tilts the right side down; rotation about Y lifts the nose when negative.
-  float rollRate = gx - biasX;
-  float pitchRate = -(gy - biasY);
+  // Turn "up" by the gyro: seen from the sensor, a fixed direction turns the opposite way (u' = u x w).
+  const float k = dt / RAD_TO_DEGREES;
+  float wx = (gx - biasX) * k, wy = (gy - biasY) * k, wz = (gz - biasZ) * k;
+  float nx = ux + (uy * wz - uz * wy);
+  float ny = uy + (uz * wx - ux * wz);
+  float nz = uz + (ux * wy - uy * wx);
 
   // Complementary filter: follow the gyro from moment to moment, let gravity pull out the drift.
-  roll = ALPHA * (roll + rollRate * dt) + (1.0f - ALPHA) * rollAccel;
-  pitch = ALPHA * (pitch + pitchRate * dt) + (1.0f - ALPHA) * pitchAccel;
-  roll = wrap180(roll);
-  pitch = wrap180(pitch);
+  if (accelOk) {
+    nx = ALPHA * nx + (1.0f - ALPHA) * ax;
+    ny = ALPHA * ny + (1.0f - ALPHA) * ay;
+    nz = ALPHA * nz + (1.0f - ALPHA) * az;
+  }
+  if (normalize(nx, ny, nz)) {
+    ux = nx;
+    uy = ny;
+    uz = nz;
+  }
 }
 
 void sendOrientation() {
-  // While re-calibrating, keep sending the last angles so the game keeps its connection.
-  char line[40];
-  int n = snprintf(line, sizeof(line), "$O,%.1f,%.1f", wrap180(roll * ROLL_SIGN), wrap180(pitch * PITCH_SIGN));
+  // Roll and pitch for a flat sensor with X to the front; the game works them out again from
+  // (ux, uy, uz) for however the player set the axes up. While re-calibrating, the last values go out
+  // so the game keeps its connection.
+  float roll = atan2f(uy, uz) * RAD_TO_DEGREES;
+  float pitch = atan2f(ux, sqrtf(uy * uy + uz * uz)) * RAD_TO_DEGREES;
+  char line[64];
+  int n = snprintf(line, sizeof(line), "$O,%.1f,%.1f,%.3f,%.3f,%.3f", wrap180(roll * ROLL_SIGN), wrap180(pitch * PITCH_SIGN), ux,
+                   uy, uz);
   Serial.println(line);
   if (webSocket.connectedClients() > 0) webSocket.broadcastTXT((uint8_t *)line, n);
 }

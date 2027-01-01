@@ -1038,3 +1038,15 @@ input[type='range'] {
     transform: translateX(-50%);
   }
 }
+
+/* Connect screen: the two-step Set up axes box */
+.axis-setup {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--cyan);
+  border-radius: 8px;
+  background: var(--panel-soft);
+}
+.axis-setup .axis-bar::after {
+  display: none;
+}

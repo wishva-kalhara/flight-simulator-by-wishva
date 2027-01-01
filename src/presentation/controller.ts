@@ -1,3 +1,4 @@
+import { DEFAULT_MOUNT, mountFromPoses, relevel, type Vec3 } from '@/input/mount';
 import { TiltInput, webSerial, type LinkKind, type WebSerial } from '@/input/tilt';
 import { isTiltSource } from '@/input/types';
 import { WifiLink } from '@/input/wifi';
@@ -28,6 +29,7 @@ export function createController(): TiltInput {
       return { deadZone: s.deadZone, maxTilt: s.maxTilt, sensitivity: s.sensitivity, invertPitch: s.invertPitch };
     },
     offsets: () => useController.getState().offsets ?? { roll: 0, pitch: 0 },
+    mount: () => useController.getState().mount,
     onInfo: (info) => {
       useController.getState().setInfo(info);
       syncControllerLost();
@@ -81,9 +83,38 @@ export function recalibrate(): boolean {
     );
     return false;
   }
-  useController.getState().setOffsets(pose);
+  const store = useController.getState();
+  // Firmware 0.6 and newer: level the mount itself, so big tilts stay right for any mounting.
+  const up = runtime.controller?.steadyUp() ?? null;
+  const mount = up ? relevel(store.mount ?? DEFAULT_MOUNT, up) : null;
+  if (mount) {
+    store.setMount(mount);
+    store.setOffsets({ roll: 0, pitch: 0 });
+  } else {
+    store.setOffsets(pose);
+  }
   g.showToast('Calibrated. This pose is now level.');
   return true;
+}
+
+/**
+ * Set up axes, step 2: saves the mount from the level pose (step 1) and the nose-down pose.
+ * Returns false when the nose was not tipped far enough to tell where the front is.
+ */
+export function saveAxes(level: Vec3, noseDown: Vec3): boolean {
+  const mount = mountFromPoses(level, noseDown);
+  if (!mount) return false;
+  const store = useController.getState();
+  store.setMount(mount);
+  store.setOffsets({ roll: 0, pitch: 0 });
+  useGame.getState().showToast('Axes saved. Tilt the controller to check the preview.');
+  return true;
+}
+
+/** Forgets the axes: back to a flat sensor with its X arrow to the front. Calibrate again after. */
+export function resetAxes(): void {
+  useController.getState().setMount(null);
+  useController.setState({ offsets: null });
 }
 
 /**

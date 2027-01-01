@@ -1,9 +1,10 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { tipDegrees, type Vec3 } from '@/input/mount';
 import { mapTilt, wrapDegrees } from '@/input/serialProtocol';
 import { blockedByHttps, CONTROLLER_HOST, HOTSPOT_NAME, servedByController } from '@/input/wifi';
-import { chooseLink, recalibrate, syncControllerLost, switchToKeyboard } from '@/presentation/controller';
+import { chooseLink, recalibrate, resetAxes, saveAxes, syncControllerLost, switchToKeyboard } from '@/presentation/controller';
 import { runtime } from '@/presentation/scene/runtime';
 import { isLiveInfo, useController } from '@/presentation/store/controller';
 import { useGame } from '@/presentation/store/game';
@@ -97,6 +98,144 @@ function TiltPreview() {
       </div>
       <span className="small dim">To level it again while flying, pause and press Recalibrate (or C).</span>
     </>
+  );
+}
+
+/** Tip at least this far in step 2 of Set up axes (well past MIN_TIP_DEGREES, so the front is clear). */
+const NOSE_TIP_DEGREES = 35;
+/** Step 2 saves once the pose holds still for this many checks (100 ms apart). */
+const STEADY_CHECKS = 5;
+
+type AxisStep = 'idle' | 'level' | 'nose';
+
+/**
+ * Set up axes: for a sensor mounted on its side, upside down or turned in the case. The player holds
+ * the controller level, then tips the nose down; the game works out which sensor axes are which.
+ */
+function AxisSetup({ live }: { live: boolean }) {
+  const mount = useController((s) => s.mount);
+  const [step, setStep] = useState<AxisStep>('idle');
+  const [level, setLevel] = useState<Vec3 | null>(null);
+  const [counting, setCounting] = useState(false);
+  const [tip, setTip] = useState(0);
+  const [hasUp, setHasUp] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const steady = useRef(0);
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      const c = runtime.controller;
+      const now = c?.up() ?? null;
+      setHasUp(now !== null);
+      if (step !== 'nose' || !level) return;
+      const held = c?.steadyUp() ?? null;
+      if (!now || !held) return;
+      const t = tipDegrees(held, level);
+      setTip(t);
+      steady.current = t >= NOSE_TIP_DEGREES && tipDegrees(now, held) < 2 ? steady.current + 1 : 0;
+      if (steady.current >= STEADY_CHECKS) {
+        steady.current = 0;
+        if (saveAxes(level, held)) {
+          setStep('idle');
+          setLevel(null);
+        } else {
+          setFailed(true);
+        }
+      }
+    }, 100);
+    return () => clearInterval(timer);
+  }, [step, level]);
+
+  // Losing the signal part way through starts the setup again.
+  useEffect(() => {
+    if (!live && step !== 'idle') {
+      setStep('idle');
+      setLevel(null);
+    }
+  }, [live, step]);
+
+  const cancel = () => {
+    setStep('idle');
+    setLevel(null);
+    setCounting(false);
+  };
+
+  const saveLevel = () => {
+    if (counting) return;
+    setCounting(true);
+    setTimeout(() => {
+      setCounting(false);
+      const up = runtime.controller?.steadyUp() ?? null;
+      if (!up) return;
+      setLevel(up);
+      setTip(0);
+      setFailed(false);
+      steady.current = 0;
+      setStep('nose');
+    }, 1000);
+  };
+
+  if (step === 'level') {
+    return (
+      <div className="axis-setup stack-10" role="group" aria-label="Set up axes">
+        <span className="small">
+          <strong>1 of 2</strong> · Hold the controller level, the way you hold it to fly, then press Next.
+        </span>
+        <div className="row-10">
+          <button type="button" className="btn btn-secondary" disabled={!live || counting} onClick={saveLevel}>
+            {counting ? 'Keep still…' : 'Next'}
+          </button>
+          <button type="button" className="link-btn small" onClick={cancel}>
+            Cancel
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (step === 'nose') {
+    const progress = Math.min(1, tip / NOSE_TIP_DEGREES);
+    return (
+      <div className="axis-setup stack-10" role="group" aria-label="Set up axes">
+        <span className="small">
+          <strong>2 of 2</strong> · Tip the nose (front) down about 45° and hold it there. It saves by itself.
+        </span>
+        <div className="axis-bar" aria-hidden="true">
+          <div className="axis-fill" style={{ left: 0, width: `${progress * 100}%` }} />
+        </div>
+        <span className="small dim" role="status">
+          {failed
+            ? 'That tipped sideways more than forward. Tip the front straight down.'
+            : progress >= 1
+              ? 'Hold still…'
+              : `${Math.round(tip)}° of ${NOSE_TIP_DEGREES}°`}
+        </span>
+        <button type="button" className="link-btn small" onClick={cancel}>
+          Cancel
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="stack-6">
+      <div className="row-10">
+        <button type="button" className="btn btn-secondary" disabled={!live || !hasUp} onClick={() => setStep('level')}>
+          Set up axes
+        </button>
+        <span className="small dim">{mount ? 'Your own axes are in use.' : 'Sensor flat, X arrow to the front.'}</span>
+      </div>
+      <span className="small dim">
+        {live && !hasUp
+          ? 'Needs controller firmware 0.6 or newer.'
+          : 'Sensor on its side, upside down or turned in the case? Set up axes so tilting feels right.'}
+      </span>
+      {mount && (
+        <button type="button" className="link-btn small" onClick={resetAxes}>
+          Reset axes to the default (then calibrate again)
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -286,6 +425,7 @@ export function ConnectScreen() {
               <button type="button" className="link-btn small" disabled={!live} onClick={() => void runtime.controller?.rezeroGyro()}>
                 Drifting? Re-zero the gyro (keep it still for 2 s)
               </button>
+              <AxisSetup live={live} />
             </Step>
           </ol>
 

@@ -6,6 +6,7 @@ import {
   usbChipName,
   type TiltMapping,
 } from './serialProtocol';
+import { anglesFromUp, averageUp, type Mount, type Vec3 } from './mount';
 import { NEUTRAL_CONTROL, type ControlState, type InputSource, type InputStatus } from './types';
 
 // The parts of the Web Serial API this file uses (Chrome and Edge only). Declared here because
@@ -67,6 +68,8 @@ export interface TiltOptions {
   mapping: () => TiltMapping & { invertPitch: boolean };
   /** The calibrated neutral pose, in degrees. */
   offsets: () => { roll: number; pitch: number };
+  /** How the sensor sits in the case; null or absent: flat, X to the front (use the packet's angles). */
+  mount?: () => Mount | null;
   /** Called whenever TiltInfo changes. */
   onInfo?: (info: TiltInfo) => void;
   /** The link to start with; defaults to navigator.serial. */
@@ -109,7 +112,8 @@ export class TiltInput implements InputSource {
   private rawRoll = 0;
   private rawPitch = 0;
   private lastPacketAt = 0;
-  private samples: { roll: number; pitch: number }[] = [];
+  private rawUp: Vec3 | null = null;
+  private samples: { roll: number; pitch: number; up: Vec3 | null }[] = [];
   private rateCount = 0;
   private rateWindowStart = 0;
   private rate = 0;
@@ -245,6 +249,18 @@ export class TiltInput implements InputSource {
   /** The latest angles straight from the device (degrees, before calibration). */
   raw(): { roll: number; pitch: number } {
     return { roll: this.rawRoll, pitch: this.rawPitch };
+  }
+
+  /** The latest up direction in sensor axes (firmware 0.6 and newer), or null. */
+  up(): Vec3 | null {
+    return this.isLive() ? this.rawUp : null;
+  }
+
+  /** The last half second of up directions, averaged: a steady pose for Set up axes and Calibrate. */
+  steadyUp(): Vec3 | null {
+    if (!this.isLive()) return null;
+    const ups = this.samples.map((s) => s.up).filter((u): u is Vec3 => u !== null);
+    return ups.length === this.samples.length ? averageUp(ups) : null;
   }
 
   /** Average of the last half second of angles: the pose to store as "level". Null without a signal. */
@@ -440,10 +456,13 @@ export class TiltInput implements InputSource {
         continue;
       }
       const now = this.now();
-      this.rawRoll = packet.roll;
-      this.rawPitch = packet.pitch;
+      const mount = packet.up ? (this.options.mount?.() ?? null) : null;
+      const angles = mount && packet.up ? anglesFromUp(packet.up, mount) : packet;
+      this.rawRoll = angles.roll;
+      this.rawPitch = angles.pitch;
+      this.rawUp = packet.up ?? null;
       this.lastPacketAt = now;
-      this.samples.push({ roll: packet.roll, pitch: packet.pitch });
+      this.samples.push({ roll: angles.roll, pitch: angles.pitch, up: this.rawUp });
       if (this.samples.length > NEUTRAL_SAMPLES) this.samples.shift();
 
       this.rateCount++;
